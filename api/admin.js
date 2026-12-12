@@ -38,8 +38,8 @@ export default async function handler(req, res) {
 
     if (action === "save") {
       const slug = String(item.slug || "").trim() || crypto.randomBytes(4).toString("hex");
-      if (!/^[a-zA-Z0-9_-]{1,40}$/.test(slug))
-        return res.status(400).json({ error: "Mã chỉ gồm chữ, số, - và _" });
+      if (slug.length > 60 || /[\/\\?#%\s]/.test(slug))
+        return res.status(400).json({ error: "Mã không được có dấu cách hoặc các ký tự / \\ ? # %" });
 
       const steps = (Array.isArray(item.steps) ? item.steps : []).slice(0, 15).map((s) => ({
         type: s.type === "wait" ? "wait" : "link",
