@@ -3,33 +3,34 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lấy nội dung</title>
 <style>
-:root{--bg:#0f1117;--card:#181b24;--text:#e8eaf0;--muted:#8b90a0;--accent:#6c7bff;--ok:#2ecc71}
+:root{--bg:#0b0d14;--card:#161a25;--text:#e8eaf0;--muted:#8b90a0;--accent:#6c7bff;--ok:#2ecc71}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;padding:16px}
+[hidden]{display:none !important}
+body{margin:0;min-height:100vh;background:radial-gradient(1200px 600px at 50% -200px,#232a55 0,var(--bg) 60%);color:var(--text);font-family:system-ui,sans-serif;padding:16px}
 .center{display:flex;align-items:center;justify-content:center;min-height:calc(100vh - 32px)}
-.card{width:100%;max-width:480px;background:var(--card);border-radius:16px;padding:28px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+.card{width:100%;max-width:480px;background:var(--card);border:1px solid #232838;border-radius:18px;padding:28px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 h2{margin:0 0 6px}.muted{color:var(--muted);font-size:14px;white-space:pre-line}
 .steps{display:flex;gap:6px;margin:20px 0}
 .dot{flex:1;height:6px;border-radius:3px;background:#2a2e3b}.dot.on{background:var(--accent)}.dot.done{background:var(--ok)}
 .bar{height:8px;background:#2a2e3b;border-radius:4px;overflow:hidden;margin:12px 0;display:none}
 .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width 1s linear}
-button{width:100%;padding:14px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-size:16px;font-weight:600;cursor:pointer;margin-top:10px}
+button{width:100%;padding:14px;border:0;border-radius:12px;background:var(--accent);color:#fff;font-size:16px;font-weight:600;cursor:pointer;margin-top:10px}
 button:disabled{background:#2a2e3b;color:var(--muted);cursor:not-allowed}
 button.g{background:#2a2e3b}
 input,textarea{width:100%;margin-top:12px;background:#0f1117;color:var(--text);border:1px solid #2a2e3b;border-radius:10px;padding:10px;font-family:monospace}
 textarea{height:170px}
 .err{color:#ff6b6b;margin-top:12px;font-size:14px}
-#cnt{font-size:34px;font-weight:700;margin:8px 0;display:none}
+#cnt{font-size:38px;font-weight:700;margin:8px 0;display:none}
 a.back{display:inline-block;color:var(--muted);font-size:13px;margin-bottom:14px;text-decoration:none}
+.ad{margin:14px auto;min-height:20px;display:flex;align-items:center;justify-content:center;max-width:100%;overflow:hidden}
 
-/* Trang chủ */
-#home{max-width:960px;margin:0 auto}
-#home h1{text-align:center;margin:24px 0 4px}
+#home{max-width:980px;margin:0 auto}
+#home h1{text-align:center;margin:28px 0 4px;font-size:32px}
 #home .sub{text-align:center;color:var(--muted);margin-bottom:18px}
 #q{max-width:480px;margin:0 auto 20px;display:block;font-family:inherit}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
-.item{display:block;text-decoration:none;color:inherit;background:var(--card);border-radius:14px;padding:18px;border-top:4px solid var(--c);transition:transform .15s,box-shadow .15s}
-.item:hover{transform:translateY(-3px);box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+.item{display:block;text-decoration:none;color:inherit;background:var(--card);border:1px solid #232838;border-radius:16px;padding:18px;border-top:4px solid var(--c);transition:transform .15s,box-shadow .15s}
+.item:hover{transform:translateY(-4px);box-shadow:0 14px 34px rgba(0,0,0,.5)}
 .item h3{margin:0 0 6px;font-size:17px}
 .item p{margin:0 0 12px;color:var(--muted);font-size:13px;white-space:pre-line}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
@@ -37,22 +38,20 @@ a.back{display:inline-block;color:var(--muted);font-size:13px;margin-bottom:14px
 .tag.hl{background:var(--c);color:#fff}
 .tag.warn{background:#7a5a1e}
 .meta{font-size:12px;color:var(--muted)}
-.go{margin-top:12px;padding:10px;border-radius:8px;background:var(--c);color:#fff;text-align:center;font-weight:600;font-size:14px}
+.go{margin-top:12px;padding:10px;border-radius:10px;background:var(--c);color:#fff;text-align:center;font-weight:600;font-size:14px}
 .empty{text-align:center;color:var(--muted);padding:40px 0}
-.ad{margin:14px auto;min-height:20px;display:flex;align-items:center;justify-content:center;max-width:100%;overflow:hidden}
 </style></head><body>
 
-<!-- TRANG CHỦ: danh sách bài -->
 <div id="home" hidden>
   <h1>Danh sách nội dung</h1>
   <div class="sub" id="count">Đang tải...</div>
   <input id="q" placeholder="Tìm theo tên hoặc mô tả..." oninput="renderList()">
+  <div class="ad" id="adHome" hidden></div>
   <div class="grid" id="list"></div>
   <div class="empty" id="empty" hidden>Chưa có bài nào.</div>
   <div class="err" id="herr" style="text-align:center"></div>
 </div>
 
-<!-- TRANG VƯỢT LINK -->
 <div id="gate" class="center" hidden>
 <div class="card">
   <a class="back" href="/">← Về danh sách</a>
@@ -61,8 +60,10 @@ a.back{display:inline-block;color:var(--muted);font-size:13px;margin-bottom:14px
   <div class="steps" id="steps"></div>
   <div id="cnt"></div>
   <div class="bar" id="bar"><i id="fill"></i></div>
+  <div class="ad" id="adWait" hidden></div>
   <div class="muted" id="msg">Bấm nút bên dưới để bắt đầu.</div>
   <input id="pw" type="password" placeholder="Mật khẩu nội dung" hidden>
+  <div class="ad" id="adGate" hidden></div>
   <button id="btn">Bắt đầu</button>
   <textarea id="out" hidden readonly></textarea>
   <button class="g" id="copy" hidden>Copy nội dung</button>
@@ -76,6 +77,27 @@ const esc=(s)=>String(s).replace(/[&<>"']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&
 const m=location.pathname.match(/^\/s\/(.+)$/);
 const id=m?decodeURIComponent(m[1]):(new URLSearchParams(location.search).get("id")||"");
 
+/* ---------- QUẢNG CÁO ---------- */
+let ads={home:"",gate:"",wait:""};
+function put(elId,html){
+  const el=$(elId);
+  if(!html){el.hidden=true;return;}
+  el.innerHTML="";
+  el.appendChild(document.createRange().createContextualFragment(html));
+}
+function track(slot){
+  fetch("/api/track",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,slot})}).catch(()=>{});
+}
+async function loadAds(){
+  try{
+    ads=await (await fetch("/api/ads")).json();
+    if(id){
+      if(ads.gate){put("adGate",ads.gate);$("adGate").hidden=false;track("gate");}
+      if(ads.wait){put("adWait",ads.wait);$("adWait").hidden=true;}
+    }else if(ads.home){put("adHome",ads.home);$("adHome").hidden=false;track("home");}
+  }catch(e){}
+}
+
 /* ---------- TRANG CHỦ ---------- */
 let all=[];
 function fmtSec(s){return s>=60?Math.floor(s/60)+" phút"+(s%60?" "+s%60+" giây":""):s+" giây";}
@@ -83,7 +105,8 @@ function renderList(){
   const q=$("q").value.toLowerCase();
   const arr=all.filter(it=>(it.title+" "+it.desc+" "+it.slug).toLowerCase().includes(q));
   $("empty").hidden=arr.length>0;
-  $("count").textContent=all.length+" bài đang mở";
+  const done=all.reduce((a,b)=>a+b.completes,0);
+  $("count").textContent=all.length+" bài đang mở · "+done+" lượt hoàn thành";
   $("list").innerHTML=arr.map(it=>{
     const parts=[];
     if(it.linkSteps)parts.push(it.linkSteps+" link");
@@ -124,13 +147,14 @@ async function call(b){
 function countdown(sec){
   return new Promise((ok)=>{
     let t=sec;$("cnt").style.display="block";$("bar").style.display="block";
+    if(ads.wait){$("adWait").hidden=false;track("wait");}
     const upd=()=>{$("cnt").textContent=t+"s";$("fill").style.width=((sec-t)/sec*100)+"%";};
     upd();
     const x=setInterval(()=>{
       if(pauseHidden&&document.hidden){$("msg").textContent="Hãy quay lại tab này để tiếp tục đếm.";return;}
       $("msg").textContent="Bước "+(cur+1)+"/"+total+": vui lòng đợi...";
       t--;upd();
-      if(t<=0){clearInterval(x);$("cnt").style.display="none";$("bar").style.display="none";ok();}
+      if(t<=0){clearInterval(x);$("cnt").style.display="none";$("bar").style.display="none";$("adWait").hidden=true;ok();}
     },1000);
   });
 }
@@ -178,4 +202,5 @@ function initGate(){
 }
 
 if(id)initGate();else loadHome();
+loadAds();
 </script></body></html>
