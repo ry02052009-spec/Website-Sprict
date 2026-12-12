@@ -4,14 +4,15 @@
 <title>Studio</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#0f1117;color:#e8eaf0;font-family:system-ui,sans-serif;padding:20px}
-.wrap{max-width:860px;margin:auto}
-.box{background:#181b24;border-radius:14px;padding:18px;margin-bottom:16px}
+[hidden]{display:none !important}
+body{margin:0;background:radial-gradient(1000px 500px at 50% -200px,#232a55 0,#0b0d14 60%);color:#e8eaf0;font-family:system-ui,sans-serif;padding:20px}
+.wrap{max-width:1000px;margin:auto}
+.box{background:#161a25;border:1px solid #232838;border-radius:14px;padding:18px;margin-bottom:16px}
 input,textarea,select{width:100%;background:#0f1117;color:#e8eaf0;border:1px solid #2a2e3b;border-radius:8px;padding:10px;margin:4px 0 12px;font-family:inherit}
 input[type=checkbox]{width:auto;margin:0 8px 0 0}input[type=color]{padding:2px;height:40px}
 textarea{min-height:90px}
 label{font-size:13px;color:#8b90a0}
-.cb{display:flex;align-items:center;margin:6px 0;color:#e8eaf0;font-size:14px}
+.cb{display:flex;align-items:center;margin:6px 0;font-size:14px}
 button{padding:9px 14px;border:0;border-radius:8px;background:#6c7bff;color:#fff;font-weight:600;cursor:pointer}
 button.g{background:#2a2e3b}button.r{background:#c0392b}button.s{padding:6px 10px;font-size:12px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
@@ -26,6 +27,36 @@ button.g{background:#2a2e3b}button.r{background:#c0392b}button.s{padding:6px 10p
 .tag.on{background:#1e6b3a}.tag.off{background:#7a2a2a}
 .err{color:#ff6b6b}h3{margin:0 0 12px}
 .btns{display:flex;gap:6px;flex-wrap:wrap}
+.tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.tabs button{background:#1c2130;color:#8b90a0}.tabs button.on{background:#6c7bff;color:#fff}
+
+/* THỐNG KÊ */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.stat{background:#161a25;border:1px solid #232838;border-radius:14px;padding:14px;border-top:3px solid var(--c,#6c7bff)}
+.stat b{display:block;font-size:26px;margin-top:4px}
+.stat span{font-size:12px;color:#8b90a0}
+.stat em{display:block;font-style:normal;font-size:12px;color:#2ecc71;margin-top:2px}
+.chart{display:flex;align-items:flex-end;gap:6px;height:170px;padding-top:10px}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+.bars{display:flex;align-items:flex-end;gap:2px;height:100%;width:100%;justify-content:center}
+.bars i{display:block;width:30%;border-radius:3px 3px 0 0;min-height:2px}
+.col small{font-size:10px;color:#8b90a0;margin-top:4px}
+.legend{display:flex;gap:14px;font-size:12px;color:#8b90a0;margin-top:8px;flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:8px 6px;border-top:1px solid #232838;vertical-align:top}
+th{color:#8b90a0;font-weight:600;border-top:0}
+.scroll{overflow-x:auto}
+.funnel{display:flex;gap:3px;align-items:flex-end;height:34px}
+.funnel i{display:block;width:16px;background:#6c7bff;border-radius:2px 2px 0 0;min-height:2px}
+.hb{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px}
+.hb .n{width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hb .t{flex:1;background:#0f1117;border-radius:5px;height:10px;overflow:hidden}
+.hb .t i{display:block;height:100%;background:#6c7bff}
+.hb .v{width:44px;text-align:right;color:#8b90a0}
+.k-view{color:#6c7bff}.k-step{color:#f1c40f}.k-done{color:#2ecc71}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:760px){.three{grid-template-columns:1fr}}
 </style></head><body><div class="wrap">
 <h2>Studio</h2>
 
@@ -37,6 +68,14 @@ button.g{background:#2a2e3b}button.r{background:#c0392b}button.s{padding:6px 10p
 </div>
 
 <div id="app" hidden>
+<div class="tabs">
+  <button id="t1" class="on" onclick="tab(1)">Đăng bài</button>
+  <button id="t2" onclick="tab(2)">Thống kê</button>
+  <button id="t3" onclick="tab(3)">Quảng cáo</button>
+</div>
+
+<!-- TAB 1: ĐĂNG BÀI -->
+<div id="p1">
 <div class="box">
   <h3 id="ft">Đăng mới</h3>
   <div class="grid">
@@ -80,9 +119,63 @@ button.g{background:#2a2e3b}button.r{background:#c0392b}button.s{padding:6px 10p
   </div>
   <div class="err" id="ferr"></div>
 </div>
+
+<div class="box">
+  <h3>Đã đăng</h3>
+  <input id="q" placeholder="Tìm theo mã hoặc tiêu đề..." oninput="renderList()">
+  <div id="list"></div>
+</div>
+</div>
+
+<!-- TAB 2: THỐNG KÊ -->
+<div id="p2" hidden>
+  <div class="btns" style="margin-bottom:12px">
+    <button class="g s" onclick="loadStats()">Tải lại</button>
+    <span id="smsg" style="color:#8b90a0;font-size:12px;align-self:center"></span>
+  </div>
+  <div class="err" id="serr"></div>
+  <div class="cards" id="cards"></div>
+
+  <div class="box">
+    <h3>14 ngày gần nhất</h3>
+    <div class="chart" id="chart"></div>
+    <div class="legend">
+      <span><i style="background:#6c7bff"></i>Lượt xem</span>
+      <span><i style="background:#f1c40f"></i>Qua bước</span>
+      <span><i style="background:#2ecc71"></i>Hoàn thành</span>
+      <span><i style="background:#e67e22"></i>Hiển thị QC</span>
+    </div>
+  </div>
+
+  <div class="box">
+    <h3>Từng bài</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>Bài</th><th>Xem</th><th>Người</th><th>Hoàn thành</th><th>Tỉ lệ</th><th>QC cổng</th><th>QC đếm</th><th>Phễu bước</th></tr></thead>
+      <tbody id="tbl"></tbody>
+    </table></div>
+  </div>
+
+  <div class="three">
+    <div class="box"><h3>Quốc gia</h3><div id="geo"></div></div>
+    <div class="box"><h3>Thiết bị</h3><div id="dev"></div></div>
+    <div class="box"><h3>Trình duyệt</h3><div id="brw"></div></div>
+  </div>
+
+  <div class="box">
+    <h3>Ai vừa vượt (150 hoạt động gần nhất)</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>Giờ</th><th>Hành động</th><th>Bài</th><th>Vị trí</th><th>Thiết bị</th><th>Mã người dùng</th></tr></thead>
+      <tbody id="evs"></tbody>
+    </table></div>
+    <small style="color:#8b90a0;display:block;margin-top:8px">Mã người dùng là mã băm một chiều từ IP, cùng một người sẽ có cùng mã. Không lưu IP thật.</small>
+  </div>
+</div>
+
+<!-- TAB 3: QUẢNG CÁO -->
+<div id="p3" hidden>
 <div class="box">
   <h3>Quảng cáo (monetize)</h3>
-  <small style="color:#8b90a0;display:block;margin-bottom:10px">Dán nguyên đoạn mã của mạng quảng cáo (script, ins, iframe...). Để trống = không hiện.</small>
+  <small style="color:#8b90a0;display:block;margin-bottom:10px">Dán nguyên đoạn mã của mạng quảng cáo (script, ins, iframe...). Để trống = không hiện. Số lần hiển thị xem ở tab Thống kê.</small>
   <label>Trang chủ (dưới ô tìm kiếm)</label>
   <textarea id="adHome" placeholder="Mã quảng cáo..."></textarea>
   <label>Trang vượt link (trên nút Bắt đầu)</label>
@@ -93,19 +186,13 @@ button.g{background:#2a2e3b}button.r{background:#c0392b}button.s{padding:6px 10p
   <span id="adMsg" style="margin-left:10px;color:#2ecc71"></span>
   <div class="err" id="aerr"></div>
 </div>
-<div class="box">
-  <h3>Đã đăng</h3>
-  <input id="q" placeholder="Tìm theo mã hoặc tiêu đề..." oninput="renderList()">
-    <div class="ad" id="adHome" hidden></div>
-    <div class="ad" id="adGate" hidden></div>
-    <div class="ad" id="adWait" hidden></div>
-  <div id="list"></div>
 </div>
 </div>
 
 <script>
 const $=(i)=>document.getElementById(i);
 const esc=(s)=>String(s).replace(/[&<>"']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const nf=(n)=>Number(n||0).toLocaleString("vi-VN");
 let pw="",items=[],steps=[];
 
 async function api(b){
@@ -116,16 +203,13 @@ async function login(){
   pw=$("pw").value;
   try{await refresh();$("login").hidden=true;$("app").hidden=false;loadAds();}catch(e){$("lerr").textContent=e.message;}
 }
-async function loadAds(){
-  try{const a=await api({action:"getAds"});$("adHome").value=a.home;$("adGate").value=a.gate;$("adWait").value=a.wait;}catch(e){$("aerr").textContent=e.message;}
-}
-async function saveAds(){
-  $("aerr").textContent="";$("adMsg").textContent="";
-  try{await api({action:"saveAds",item:{home:$("adHome").value,gate:$("adGate").value,wait:$("adWait").value}});$("adMsg").textContent="Đã lưu!";}
-  catch(e){$("aerr").textContent=e.message;}
+function tab(n){
+  [1,2,3].forEach(i=>{$("p"+i).hidden=i!==n;$("t"+i).className=i===n?"on":"";});
+  if(n===2)loadStats();
 }
 async function refresh(){items=(await api({action:"list"})).items;renderList();}
 
+/* ---------- DANH SÁCH BÀI ---------- */
 function renderList(){
   const q=$("q").value.toLowerCase();
   const arr=items.filter(it=>(it.slug+it.title).toLowerCase().includes(q));
@@ -138,11 +222,11 @@ function renderList(){
       <small>${esc(location.origin)}/s/${esc(it.slug)}</small>
       <small>${it.steps.length} bước · ${it.views} lượt xem · ${it.completes} hoàn thành${it.maxCompletes?" / "+it.maxCompletes:""}${exp}</small>
     </div><div class="btns">
-      <button class="g s" onclick="copyLink('${esc(it.slug)}')">Copy link</button>
+      <button class="g s" onclick="copyLink(${i})">Copy link</button>
       <button class="g s" onclick="edit(${i})">Sửa</button>
       <button class="g s" onclick="dup(${i})">Nhân bản</button>
       <button class="g s" onclick="toggle(${i})">${it.enabled!==false?"Tắt":"Bật"}</button>
-      <button class="r s" onclick="del('${esc(it.slug)}')">Xoá</button>
+      <button class="r s" onclick="del(${i})">Xoá</button>
     </div></div>`;
   }).join("")||"<small>Chưa có gì.</small>";
 }
@@ -178,7 +262,7 @@ function fill(it,keepSlug){
 function edit(i){$("ft").textContent="Sửa: "+items[i].slug;fill(items[i],true);scrollTo(0,0);}
 function dup(i){$("ft").textContent="Nhân bản từ: "+items[i].slug;fill(items[i],false);scrollTo(0,0);}
 function resetForm(){$("ft").textContent="Đăng mới";fill({steps:[]},false);}
-function copyLink(s){navigator.clipboard.writeText(location.origin+"/s/"+s);}
+function copyLink(i){navigator.clipboard.writeText(location.origin+"/s/"+encodeURIComponent(items[i].slug));}
 
 async function save(){
   $("ferr").textContent="";
@@ -191,17 +275,76 @@ async function save(){
       password:$("pass").value,clearPassword:$("clrPass").checked,steps
     };
     const d=await api({action:"save",item});
-    alert("Đã đăng: "+location.origin+"/s/"+d.slug);
+    alert("Đã đăng: "+location.origin+"/s/"+encodeURIComponent(d.slug));
     resetForm();refresh();
   }catch(e){$("ferr").textContent=e.message;}
 }
 async function toggle(i){
   const it=items[i];
-  try{
-    await api({action:"save",item:{...it,enabled:it.enabled===false,password:"",clearPassword:false}});
-    refresh();
-  }catch(e){alert(e.message);}
+  try{await api({action:"save",item:{...it,enabled:it.enabled===false,password:"",clearPassword:false}});refresh();}
+  catch(e){alert(e.message);}
 }
-async function del(s){if(confirm("Xoá "+s+"?")){await api({action:"delete",id:s});refresh();}}
+async function del(i){const s=items[i].slug;if(confirm("Xoá "+s+"?")){await api({action:"delete",id:s});refresh();}}
+
+/* ---------- QUẢNG CÁO ---------- */
+async function loadAds(){
+  try{const a=await api({action:"getAds"});$("adHome").value=a.home;$("adGate").value=a.gate;$("adWait").value=a.wait;}
+  catch(e){$("aerr").textContent=e.message;}
+}
+async function saveAds(){
+  $("aerr").textContent="";$("adMsg").textContent="";
+  try{await api({action:"saveAds",item:{home:$("adHome").value,gate:$("adGate").value,wait:$("adWait").value}});$("adMsg").textContent="Đã lưu!";}
+  catch(e){$("aerr").textContent=e.message;}
+}
+
+/* ---------- THỐNG KÊ ---------- */
+const KIND={view:["Mở trang","k-view"],step:["Qua bước","k-step"],done:["Hoàn thành","k-done"]};
+function hbars(el,arr){
+  const max=Math.max(1,...arr.map(a=>a[1]));
+  $(el).innerHTML=arr.map(([k,v])=>`<div class="hb"><span class="n" title="${esc(k)}">${esc(k)}</span>
+    <span class="t"><i style="width:${v/max*100}%"></i></span><span class="v">${nf(v)}</span></div>`).join("")||"<small style='color:#8b90a0'>Chưa có dữ liệu</small>";
+}
+async function loadStats(){
+  $("serr").textContent="";$("smsg").textContent="Đang tải...";
+  try{
+    const a=await api({action:"analytics"});
+    const t=a.totals,td=t.today;
+    const card=(label,val,sub,c)=>`<div class="stat" style="--c:${c}"><span>${label}</span><b>${val}</b>${sub?`<em>${sub}</em>`:""}</div>`;
+    $("cards").innerHTML=
+      card("Lượt xem",nf(t.views),"hôm nay +"+nf(td.v),"#6c7bff")+
+      card("Người truy cập",nf(t.uv),"không trùng lặp","#9b59b6")+
+      card("Lượt qua bước",nf(t.steps),"hôm nay +"+nf(td.s),"#f1c40f")+
+      card("Hoàn thành",nf(t.completes),"hôm nay +"+nf(td.c),"#2ecc71")+
+      card("Tỉ lệ hoàn thành",t.rate+"%","","#1abc9c")+
+      card("Hiển thị QC",nf(t.adTotal),"hôm nay +"+nf(td.ad),"#e67e22")+
+      card("QC trang chủ",nf(t.adHome),"","#e67e22")+
+      card("QC cổng vượt",nf(t.adGate),"","#e67e22")+
+      card("QC lúc đếm",nf(t.adWait),"","#e67e22");
+
+    const mx=Math.max(1,...a.days.flatMap(d=>[d.v,d.s,d.c,d.ad]));
+    const bar=(v,c)=>`<i title="${v}" style="height:${v/mx*100}%;background:${c}"></i>`;
+    $("chart").innerHTML=a.days.map(d=>`<div class="col"><div class="bars">${bar(d.v,"#6c7bff")}${bar(d.s,"#f1c40f")}${bar(d.c,"#2ecc71")}${bar(d.ad,"#e67e22")}</div><small>${d.d.slice(8)}/${d.d.slice(5,7)}</small></div>`).join("");
+
+    $("tbl").innerHTML=a.slugs.map(s=>{
+      const fm=Math.max(1,...s.funnel);
+      return `<tr><td><b>${esc(s.title)}</b><br><small style="color:#8b90a0">${esc(s.slug)}</small></td>
+        <td>${nf(s.views)}</td><td>${nf(s.uv)}</td><td>${nf(s.completes)}</td><td>${s.rate}%</td>
+        <td>${nf(s.adGate)}</td><td>${nf(s.adWait)}</td>
+        <td><div class="funnel">${s.funnel.map((v,i)=>`<i title="Bước ${i+1}: ${v}" style="height:${Math.max(2,v/fm*34)}px"></i>`).join("")}</div>
+        <small style="color:#8b90a0">${s.funnel.join(" → ")}</small></td></tr>`;
+    }).join("")||"<tr><td colspan=8>Chưa có bài.</td></tr>";
+
+    hbars("geo",a.geo);hbars("dev",a.dev);hbars("brw",a.brw);
+
+    $("evs").innerHTML=a.events.map(e=>{
+      const k=KIND[e.k]||[e.k,""];
+      return `<tr><td>${new Date(e.t).toLocaleString("vi-VN")}</td>
+        <td class="${k[1]}">${k[0]}${e.n?" (bước "+e.n+")":""}</td>
+        <td>${esc(e.title)}</td><td>${esc(e.c)}${e.city?" · "+esc(e.city):""}</td>
+        <td>${esc(e.dv)} · ${esc(e.br)}</td><td><code>${esc(e.ip)}</code></td></tr>`;
+    }).join("")||"<tr><td colspan=6>Chưa có hoạt động.</td></tr>";
+    $("smsg").textContent="Cập nhật lúc "+new Date().toLocaleTimeString("vi-VN");
+  }catch(e){$("serr").textContent=e.message;$("smsg").textContent="";}
+}
 resetForm();
 </script></div></body></html>
