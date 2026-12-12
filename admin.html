@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="vi"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0f1117;color:#e8eaf0;font-family:system-ui,sans-serif;padding:20px}
+.wrap{max-width:760px;margin:auto}
+.box{background:#181b24;border-radius:14px;padding:18px;margin-bottom:16px}
+input,textarea{width:100%;background:#0f1117;color:#e8eaf0;border:1px solid #2a2e3b;border-radius:8px;padding:10px;margin:4px 0 12px;font-family:inherit}
+textarea{min-height:90px}
+label{font-size:13px;color:#8b90a0}
+button{padding:10px 16px;border:0;border-radius:8px;background:#6c7bff;color:#fff;font-weight:600;cursor:pointer}
+button.g{background:#2a2e3b}button.r{background:#c0392b}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid #2a2e3b;flex-wrap:wrap}
+.row small{color:#8b90a0;display:block}
+.err{color:#ff6b6b}
+</style></head><body><div class="wrap">
+<h2>Studio</h2>
+
+<div class="box" id="login">
+  <label>Mật khẩu quản trị</label>
+  <input id="pw" type="password">
+  <button onclick="login()">Đăng nhập</button>
+  <div class="err" id="lerr"></div>
+</div>
+
+<div id="app" hidden>
+  <div class="box">
+    <h3 id="ft">Đăng mới</h3>
+    <label>Mã cuối link (để trống = tự tạo ngẫu nhiên)</label>
+    <input id="slug" placeholder="vd: tool-a">
+    <label>Tiêu đề</label>
+    <input id="title">
+    <label>Nội dung nhận được ở cuối</label>
+    <textarea id="content"></textarea>
+    <label>Số giây chờ mỗi bước (5 đến 120)</label>
+    <input id="wait" type="number" value="15">
+    <label>Link ở mỗi bước (mỗi dòng một link, số dòng = số bước, để trống = 1 bước)</label>
+    <textarea id="sponsors" placeholder="https://..."></textarea>
+    <button onclick="save()">Đăng</button>
+    <button class="g" onclick="resetForm()">Làm mới</button>
+    <div class="err" id="ferr"></div>
+  </div>
+  <div class="box"><h3>Đã đăng</h3><div id="list"></div></div>
+</div>
+
+<script>
+const $=(i)=>document.getElementById(i);
+let pw="",items=[];
+async function api(b){
+  const r=await fetch("/api/admin",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:pw,...b})});
+  const d=await r.json(); if(!r.ok) throw new Error(d.error); return d;
+}
+async function login(){
+  pw=$("pw").value;
+  try{await refresh();$("login").hidden=true;$("app").hidden=false;}
+  catch(e){$("lerr").textContent=e.message;}
+}
+async function refresh(){
+  items=(await api({action:"list"})).items;
+  $("list").innerHTML=items.map((it,i)=>`<div class="row"><div><b>${esc(it.title)}</b>
+    <small>${location.origin}/s/${esc(it.slug)} · ${it.sponsors.length||1} bước · ${it.wait}s</small></div>
+    <div><button class="g" onclick="copy('${esc(it.slug)}')">Copy link</button>
+    <button class="g" onclick="edit(${i})">Sửa</button>
+    <button class="r" onclick="del('${esc(it.slug)}')">Xoá</button></div></div>`).join("")||"<small>Chưa có gì.</small>";
+}
+const esc=(s)=>String(s).replace(/[&<>"']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function copy(s){navigator.clipboard.writeText(location.origin+"/s/"+s);}
+function edit(i){const it=items[i];$("ft").textContent="Sửa: "+it.slug;
+  $("slug").value=it.slug;$("title").value=it.title;$("content").value=it.content;
+  $("wait").value=it.wait;$("sponsors").value=it.sponsors.join("\n");scrollTo(0,0);}
+function resetForm(){$("ft").textContent="Đăng mới";["slug","title","content","sponsors"].forEach(x=>$(x).value="");$("wait").value=15;}
+async function save(){
+  $("ferr").textContent="";
+  try{
+    const item={slug:$("slug").value,title:$("title").value,content:$("content").value,
+      wait:$("wait").value,sponsors:$("sponsors").value.split("\n").map(s=>s.trim()).filter(Boolean)};
+    const d=await api({action:"save",item});
+    alert("Đã đăng: "+location.origin+"/s/"+d.slug);resetForm();refresh();
+  }catch(e){$("ferr").textContent=e.message;}
+}
+async function del(s){if(confirm("Xoá "+s+"?")){await api({action:"delete",id:s});refresh();}}
+</script></div></body></html>
