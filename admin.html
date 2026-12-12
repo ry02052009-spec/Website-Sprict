@@ -80,7 +80,19 @@ button.g{background:#2a2e3b}button.r{background:#c0392b}button.s{padding:6px 10p
   </div>
   <div class="err" id="ferr"></div>
 </div>
-
+<div class="box">
+  <h3>Quảng cáo (monetize)</h3>
+  <small style="color:#8b90a0;display:block;margin-bottom:10px">Dán nguyên đoạn mã của mạng quảng cáo (script, ins, iframe...). Để trống = không hiện.</small>
+  <label>Trang chủ (dưới ô tìm kiếm)</label>
+  <textarea id="adHome" placeholder="Mã quảng cáo..."></textarea>
+  <label>Trang vượt link (trên nút Bắt đầu)</label>
+  <textarea id="adGate" placeholder="Mã quảng cáo..."></textarea>
+  <label>Lúc đang đếm giây</label>
+  <textarea id="adWait" placeholder="Mã quảng cáo..."></textarea>
+  <button onclick="saveAds()">Lưu quảng cáo</button>
+  <span id="adMsg" style="margin-left:10px;color:#2ecc71"></span>
+  <div class="err" id="aerr"></div>
+</div>
 <div class="box">
   <h3>Đã đăng</h3>
   <input id="q" placeholder="Tìm theo mã hoặc tiêu đề..." oninput="renderList()">
