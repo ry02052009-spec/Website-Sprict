@@ -8,6 +8,6 @@ export default async function handler(req, res) {
     res.setHeader("Cache-Control", "no-store");
     return res.json({ home: s.adHome || "", gate: s.adGate || "", wait: s.adWait || "" });
   } catch (e) {
-    return res.status(500).json({ error: String(e && e.message || e) });
+    return res.status(500).json({ error: String((e && e.message) || e) });
   }
 }
