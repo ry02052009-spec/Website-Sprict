@@ -111,7 +111,15 @@ async function api(b){
 }
 async function login(){
   pw=$("pw").value;
-  try{await refresh();$("login").hidden=true;$("app").hidden=false;}catch(e){$("lerr").textContent=e.message;}
+  try{await refresh();$("login").hidden=true;$("app").hidden=false;loadAds();}catch(e){$("lerr").textContent=e.message;}
+}
+async function loadAds(){
+  try{const a=await api({action:"getAds"});$("adHome").value=a.home;$("adGate").value=a.gate;$("adWait").value=a.wait;}catch(e){$("aerr").textContent=e.message;}
+}
+async function saveAds(){
+  $("aerr").textContent="";$("adMsg").textContent="";
+  try{await api({action:"saveAds",item:{home:$("adHome").value,gate:$("adGate").value,wait:$("adWait").value}});$("adMsg").textContent="Đã lưu!";}
+  catch(e){$("aerr").textContent=e.message;}
 }
 async function refresh(){items=(await api({action:"list"})).items;renderList();}
 
