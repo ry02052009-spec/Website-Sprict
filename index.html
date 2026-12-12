@@ -1,115 +1,53 @@
 <!DOCTYPE html>
-<html lang="vi">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="vi"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lấy nội dung</title>
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 <style>
-  :root{--bg:#0f1117;--card:#181b24;--text:#e8eaf0;--muted:#8b90a0;--accent:#6c7bff;--ok:#2ecc71}
-  *{box-sizing:border-box}
-  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
-       background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;padding:16px}
-  .card{width:100%;max-width:460px;background:var(--card);border-radius:16px;padding:28px;
-        box-shadow:0 10px 40px rgba(0,0,0,.4);text-align:center}
-  h2{margin:0 0 6px}
-  .muted{color:var(--muted);font-size:14px}
-  .steps{display:flex;gap:8px;margin:20px 0}
-  .dot{flex:1;height:6px;border-radius:3px;background:#2a2e3b;transition:.3s}
-  .dot.on{background:var(--accent)} .dot.done{background:var(--ok)}
-  button{width:100%;padding:14px;border:0;border-radius:10px;background:var(--accent);
-         color:#fff;font-size:16px;font-weight:600;cursor:pointer;margin-top:14px}
-  button:disabled{background:#2a2e3b;color:var(--muted);cursor:not-allowed}
-  textarea{width:100%;height:170px;margin-top:14px;background:#0f1117;color:var(--text);
-           border:1px solid #2a2e3b;border-radius:10px;padding:10px;font-family:monospace}
-  #cf{display:flex;justify-content:center;margin-top:14px}
-  .err{color:#ff6b6b;margin-top:12px;font-size:14px}
-</style>
-</head>
-<body>
+:root{--bg:#0f1117;--card:#181b24;--text:#e8eaf0;--muted:#8b90a0;--accent:#6c7bff;--ok:#2ecc71}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;padding:16px}
+.card{width:100%;max-width:460px;background:var(--card);border-radius:16px;padding:28px;text-align:center}
+h2{margin:0 0 6px}.muted{color:var(--muted);font-size:14px}
+.steps{display:flex;gap:8px;margin:20px 0}
+.dot{flex:1;height:6px;border-radius:3px;background:#2a2e3b}.dot.on{background:var(--accent)}.dot.done{background:var(--ok)}
+button{width:100%;padding:14px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-size:16px;font-weight:600;cursor:pointer}
+button:disabled{background:#2a2e3b;color:var(--muted)}
+textarea{width:100%;height:170px;margin-top:14px;background:#0f1117;color:var(--text);border:1px solid #2a2e3b;border-radius:10px;padding:10px;font-family:monospace}
+.err{color:#ff6b6b;margin-top:12px;font-size:14px}
+</style></head><body>
 <div class="card">
   <h2 id="title">Lấy nội dung</h2>
-  <div class="muted" id="msg">Xác minh bạn không phải robot rồi bấm Bắt đầu.</div>
+  <div class="muted" id="msg">Bấm Bắt đầu để tiếp tục.</div>
   <div class="steps" id="steps"></div>
-  <div id="cf"></div>
   <button id="btn">Bắt đầu</button>
   <textarea id="out" hidden readonly></textarea>
   <div class="err" id="err"></div>
 </div>
-
 <script>
-  const TURNSTILE_SITEKEY = ""; // dán Site Key Cloudflare Turnstile (để trống nếu chưa dùng)
-  const WAIT = 15;              // phải khớp WAIT trong api/step.js
+const $=(i)=>document.getElementById(i);
+const m=location.pathname.match(/^\/s\/([^/]+)/);
+const id=m?decodeURIComponent(m[1]):(new URLSearchParams(location.search).get("id")||"");
+let token=null,total=1,sponsors=[],cur=0,wait=15;
 
-  const $ = (i) => document.getElementById(i);
-  const id = new URLSearchParams(location.search).get("id") || "";
-  let token = null, total = 1, sponsors = [], cur = 0, cfToken = "";
+function draw(){$("steps").innerHTML=Array.from({length:total},(_,i)=>`<div class="dot ${i<cur?"done":i===cur?"on":""}"></div>`).join("");}
+async function call(b){
+  const r=await fetch("/api/step",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,...b})});
+  const d=await r.json(); if(!r.ok) throw new Error(d.error||"Có lỗi"); return d;
+}
+function countdown(){return new Promise((ok)=>{let t=wait;const x=setInterval(()=>{
+  $("msg").textContent=`Bước ${cur+1}/${total}: vui lòng đợi ${t}s...`;
+  if(t--<=0){clearInterval(x);ok();}},1000);});}
 
-  if (TURNSTILE_SITEKEY) {
-    const wait = setInterval(() => {
-      if (window.turnstile) {
-        clearInterval(wait);
-        turnstile.render("#cf", { sitekey: TURNSTILE_SITEKEY, theme: "dark",
-                                  callback: (t) => (cfToken = t) });
-      }
-    }, 200);
-  }
-
-  function drawSteps() {
-    $("steps").innerHTML = Array.from({ length: total }, (_, i) =>
-      `<div class="dot ${i < cur ? "done" : i === cur ? "on" : ""}"></div>`).join("");
-  }
-
-  async function call(body) {
-    const r = await fetch("/api/step", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, ...body })
-    });
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.error || "Có lỗi xảy ra");
-    return d;
-  }
-
-  function countdown() {
-    return new Promise((resolve) => {
-      let t = WAIT;
-      const timer = setInterval(() => {
-        $("msg").textContent = `Bước ${cur + 1}/${total}: vui lòng đợi ${t}s...`;
-        if (t-- <= 0) { clearInterval(timer); resolve(); }
-      }, 1000);
-    });
-  }
-
-  $("btn").onclick = async () => {
-    $("err").textContent = "";
-    $("btn").disabled = true;
-    try {
-      if (!token) {
-        if (TURNSTILE_SITEKEY && !cfToken) throw new Error("Hãy hoàn thành captcha trước");
-        const d = await call({ cf: cfToken });
-        token = d.token; total = d.total; sponsors = d.sponsors;
-        $("title").textContent = d.title;
-        if ($("cf")) $("cf").remove();
-        drawSteps();
-      }
-      if (sponsors[cur]) window.open(sponsors[cur], "_blank", "noopener");
-      await countdown();
-      const d = await call({ token });
-      cur++; drawSteps();
-      if (d.done) {
-        $("msg").textContent = "Hoàn tất! Nội dung của bạn:";
-        $("out").hidden = false; $("out").value = d.content; $("btn").hidden = true;
-      } else {
-        token = d.token;
-        $("msg").textContent = `Xong bước ${cur}/${total}. Bấm để sang bước tiếp.`;
-        $("btn").textContent = "Bước tiếp theo"; $("btn").disabled = false;
-      }
-    } catch (e) {
-      $("err").textContent = e.message; $("btn").disabled = false;
-    }
-  };
-
-  if (!id) $("err").textContent = "Thiếu ID. Dùng link dạng ?id=test1";
-</script>
-</body>
-</html>
+$("btn").onclick=async()=>{
+  $("err").textContent="";$("btn").disabled=true;
+  try{
+    if(!token){const d=await call({});token=d.token;total=d.total;sponsors=d.sponsors;wait=d.wait;$("title").textContent=d.title;draw();}
+    if(sponsors[cur]) window.open(sponsors[cur],"_blank","noopener");
+    await countdown();
+    const d=await call({token});cur++;draw();
+    if(d.done){$("msg").textContent="Hoàn tất! Nội dung của bạn:";$("out").hidden=false;$("out").value=d.content;$("btn").hidden=true;}
+    else{token=d.token;$("msg").textContent=`Xong bước ${cur}/${total}.`;$("btn").textContent="Bước tiếp theo";$("btn").disabled=false;}
+  }catch(e){$("err").textContent=e.message;$("btn").disabled=false;}
+};
+if(!id)$("err").textContent="Thiếu mã link.";
+</script></body></html>
