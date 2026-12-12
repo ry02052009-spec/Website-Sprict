@@ -1,46 +1,27 @@
 import crypto from "crypto";
+import { cmd } from "../lib/db.js";
 
-const WAIT = 15000;
 const EXPIRE = 600000;
-
-const sign = (d) =>
-  crypto.createHmac("sha256", process.env.SECRET).update(d).digest("hex");
-
-function getLinks() {
-  try { return JSON.parse(process.env.LINKS || "{}"); } catch { return {}; }
-}
-
-async function checkTurnstile(cf, ip) {
-  if (!process.env.TURNSTILE_SECRET) return true;
-  if (!cf) return false;
-  const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ secret: process.env.TURNSTILE_SECRET, response: cf, remoteip: ip || "" })
-  });
-  return (await r.json()).success === true;
-}
+const sign = (d) => crypto.createHmac("sha256", process.env.SECRET).update(d).digest("hex");
 
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Sai phương thức" });
-  const { id, token, cf } = req.body || {};
-  const link = getLinks()[id];
+  const { id, token } = req.body || {};
+  let link = null;
+  try {
+    const raw = id ? await cmd(["HGET", "links", String(id)]) : null;
+    link = raw ? JSON.parse(raw) : null;
+  } catch {}
   if (!link) return res.status(404).json({ error: "Link không tồn tại" });
 
-  const sponsors = Array.isArray(link.sponsors) ? link.sponsors : [];
+  const sponsors = link.sponsors || [];
   const total = Math.max(1, sponsors.length);
+  const wait = (link.wait || 15) * 1000;
 
   if (!token) {
-    const ip = (req.headers["x-forwarded-for"] || "").split(",")[0].trim();
-    if (!(await checkTurnstile(cf, ip)))
-      return res.status(403).json({ error: "Xác minh captcha thất bại" });
     const data = `${id}|0|${Date.now()}`;
-    return res.json({
-      token: `${data}|${sign(data)}`,
-      total,
-      title: link.title || "Lấy nội dung",
-      sponsors
-    });
+    return res.json({ token: `${data}|${sign(data)}`, total, wait: link.wait || 15,
+                      title: link.title, sponsors });
   }
 
   const parts = String(token).split("|");
@@ -52,12 +33,11 @@ export default async function handler(req, res) {
     return res.status(403).json({ error: "Token không hợp lệ" });
 
   const elapsed = Date.now() - Number(ts);
-  if (elapsed < WAIT) return res.status(403).json({ error: "Bạn chưa đợi đủ thời gian" });
+  if (elapsed < wait - 500) return res.status(403).json({ error: "Bạn chưa đợi đủ thời gian" });
   if (elapsed > EXPIRE) return res.status(403).json({ error: "Token hết hạn, tải lại trang" });
 
   const done = Number(n) + 1;
   if (done >= total) return res.json({ done: true, content: link.content || "" });
-
   const next = `${id}|${done}|${Date.now()}`;
   return res.json({ token: `${next}|${sign(next)}` });
 }
