@@ -1,9 +1,11 @@
 import crypto from "crypto";
 import { cmd } from "../lib/db.js";
+import { day } from "../lib/track.js";
 
 const h = (s) => crypto.createHash("sha256").update(String(s)).digest();
 const hp = (p) => crypto.createHash("sha256").update(String(p)).digest("hex");
 const isUrl = (u) => /^https?:\/\/\S+$/.test(u);
+const toObj = (a) => { const o = {}; for (let i = 0; i < (a || []).length; i += 2) o[a[i]] = Number(a[i + 1]); return o; };
 
 export default async function handler(req, res) {
   try {
@@ -14,11 +16,10 @@ export default async function handler(req, res) {
     if (!crypto.timingSafeEqual(h(password), h(process.env.ADMIN_PASSWORD)))
       return res.status(401).json({ error: "Sai mật khẩu" });
 
+    /* ---------- DANH SÁCH ---------- */
     if (action === "list") {
       const arr = (await cmd(["HGETALL", "links"])) || [];
-      const st = (await cmd(["HGETALL", "stats"])) || [];
-      const stats = {};
-      for (let i = 0; i < st.length; i += 2) stats[st[i]] = Number(st[i + 1]);
+      const stats = toObj(await cmd(["HGETALL", "stats"]));
       const items = [];
       for (let i = 0; i < arr.length; i += 2) {
         const d = JSON.parse(arr[i + 1]);
@@ -36,11 +37,10 @@ export default async function handler(req, res) {
       return res.json({ items });
     }
 
+    /* ---------- LƯU BÀI ---------- */
     if (action === "save") {
-      // Mã tự do: gõ gì cũng được, chỉ đổi / \ ? # % thành - vì chúng phá đường link
       const slug = String(item.slug || "").trim().replace(/[\/\\?#%]/g, "-") || crypto.randomBytes(4).toString("hex");
-      if (slug.length > 100)
-        return res.status(400).json({ error: "Mã tối đa 100 ký tự" });
+      if (slug.length > 100) return res.status(400).json({ error: "Mã tối đa 100 ký tự" });
 
       const steps = (Array.isArray(item.steps) ? item.steps : []).slice(0, 15).map((s) => ({
         type: s.type === "wait" ? "wait" : "link",
@@ -69,8 +69,7 @@ export default async function handler(req, res) {
         desc: String(item.desc || "").slice(0, 300),
         color: /^#[0-9a-fA-F]{6}$/.test(item.color) ? item.color : "#6c7bff",
         btnText: String(item.btnText || "").slice(0, 30),
-        contentType, content,
-        steps,
+        contentType, content, steps,
         enabled: item.enabled !== false,
         pauseHidden: !!item.pauseHidden,
         expiresAt: Number(item.expiresAt) || 0,
@@ -81,13 +80,14 @@ export default async function handler(req, res) {
       await cmd(["HSET", "links", slug, JSON.stringify(data)]);
       return res.json({ ok: true, slug });
     }
+
+    /* ---------- QUẢNG CÁO ---------- */
     if (action === "getAds") {
       const arr = (await cmd(["HGETALL", "settings"])) || [];
       const s = {};
       for (let i = 0; i < arr.length; i += 2) s[arr[i]] = arr[i + 1];
       return res.json({ home: s.adHome || "", gate: s.adGate || "", wait: s.adWait || "" });
     }
-
     if (action === "saveAds") {
       const a = item || {};
       await cmd(["HSET", "settings",
@@ -96,13 +96,77 @@ export default async function handler(req, res) {
         "adWait", String(a.wait || "").slice(0, 20000)]);
       return res.json({ ok: true });
     }
+
+    /* ---------- THỐNG KÊ ---------- */
+    if (action === "analytics") {
+      const [lk, st, dl, geo, dev, brw, evs, uvAll] = await Promise.all([
+        cmd(["HGETALL", "links"]), cmd(["HGETALL", "stats"]), cmd(["HGETALL", "daily"]),
+        cmd(["HGETALL", "geo"]), cmd(["HGETALL", "dev"]), cmd(["HGETALL", "brw"]),
+        cmd(["LRANGE", "events", 0, 149]), cmd(["PFCOUNT", "uv:all"])
+      ]);
+      const stats = toObj(st), daily = toObj(dl);
+
+      const links = [];
+      for (let i = 0; i < (lk || []).length; i += 2) {
+        const d = JSON.parse(lk[i + 1]);
+        links.push({ slug: lk[i], title: d.title || lk[i], steps: (d.steps && d.steps.length) || (d.sponsors && d.sponsors.length) || 1 });
+      }
+      const uvs = await Promise.all(links.map((l) => cmd(["PFCOUNT", "uv:" + l.slug]).catch(() => 0)));
+
+      const slugs = links.map((l, i) => {
+        const v = stats[l.slug + ":v"] || 0, c = stats[l.slug + ":c"] || 0;
+        const funnel = Array.from({ length: l.steps }, (_, k) => stats[l.slug + ":s" + k] || 0);
+        return {
+          slug: l.slug, title: l.title, views: v, completes: c,
+          rate: v ? Math.round((c / v) * 1000) / 10 : 0,
+          uv: Number(uvs[i]) || 0, funnel,
+          adGate: stats[l.slug + ":ad:gate"] || 0, adWait: stats[l.slug + ":ad:wait"] || 0
+        };
+      }).sort((a, b) => b.views - a.views);
+
+      let views = 0, completes = 0, steps = 0, adHome = 0, adGate = 0, adWait = 0;
+      for (const [k, v] of Object.entries(stats)) {
+        if (k.endsWith(":v")) views += v;
+        else if (k.endsWith(":c")) completes += v;
+        else if (/:s\d+$/.test(k)) steps += v;
+        else if (k.endsWith(":ad:home")) adHome += v;
+        else if (k.endsWith(":ad:gate")) adGate += v;
+        else if (k.endsWith(":ad:wait")) adWait += v;
+      }
+
+      const days = [];
+      for (let i = 13; i >= 0; i--) {
+        const d = day(Date.now() - i * 864e5);
+        days.push({ d, v: daily[d + ":v"] || 0, s: daily[d + ":s"] || 0, c: daily[d + ":c"] || 0, ad: daily[d + ":ad"] || 0 });
+      }
+      const today = days[days.length - 1];
+      const sortObj = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 12);
+      const titles = {}; links.forEach((l) => (titles[l.slug] = l.title));
+      titles._home = "Trang chủ";
+
+      return res.json({
+        totals: {
+          views, steps, completes, uv: Number(uvAll) || 0,
+          rate: views ? Math.round((completes / views) * 1000) / 10 : 0,
+          adHome, adGate, adWait, adTotal: adHome + adGate + adWait, today
+        },
+        days, slugs,
+        geo: sortObj(toObj(geo)), dev: sortObj(toObj(dev)), brw: sortObj(toObj(brw)),
+        events: (evs || []).map((e) => { try { const o = JSON.parse(e); o.title = titles[o.s] || o.s; return o; } catch { return null; } }).filter(Boolean)
+      });
+    }
+
+    /* ---------- XOÁ ---------- */
     if (action === "delete") {
+      const f = [id + ":v", id + ":c", id + ":ad:gate", id + ":ad:wait"];
+      for (let i = 0; i < 15; i++) f.push(id + ":s" + i);
       await cmd(["HDEL", "links", id]);
-      await cmd(["HDEL", "stats", id + ":v", id + ":c"]);
+      await cmd(["HDEL", "stats", ...f]);
+      await cmd(["DEL", "uv:" + id]);
       return res.json({ ok: true });
     }
     return res.status(400).json({ error: "Hành động sai" });
   } catch (e) {
-    return res.status(500).json({ error: String(e && e.message || e) });
+    return res.status(500).json({ error: String((e && e.message) || e) });
   }
 }
