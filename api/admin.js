@@ -81,7 +81,21 @@ export default async function handler(req, res) {
       await cmd(["HSET", "links", slug, JSON.stringify(data)]);
       return res.json({ ok: true, slug });
     }
+    if (action === "getAds") {
+      const arr = (await cmd(["HGETALL", "settings"])) || [];
+      const s = {};
+      for (let i = 0; i < arr.length; i += 2) s[arr[i]] = arr[i + 1];
+      return res.json({ home: s.adHome || "", gate: s.adGate || "", wait: s.adWait || "" });
+    }
 
+    if (action === "saveAds") {
+      const a = item || {};
+      await cmd(["HSET", "settings",
+        "adHome", String(a.home || "").slice(0, 20000),
+        "adGate", String(a.gate || "").slice(0, 20000),
+        "adWait", String(a.wait || "").slice(0, 20000)]);
+      return res.json({ ok: true });
+    }
     if (action === "delete") {
       await cmd(["HDEL", "links", id]);
       await cmd(["HDEL", "stats", id + ":v", id + ":c"]);
