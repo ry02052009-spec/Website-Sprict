@@ -1,90 +1,84 @@
-import crypto from "crypto";
-import { cmd } from "../lib/db.js";
+<!DOCTYPE html>
+<html lang="vi"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0f1117;color:#e8eaf0;font-family:system-ui,sans-serif;padding:20px}
+.wrap{max-width:760px;margin:auto}
+.box{background:#181b24;border-radius:14px;padding:18px;margin-bottom:16px}
+input,textarea{width:100%;background:#0f1117;color:#e8eaf0;border:1px solid #2a2e3b;border-radius:8px;padding:10px;margin:4px 0 12px;font-family:inherit}
+textarea{min-height:90px}
+label{font-size:13px;color:#8b90a0}
+button{padding:10px 16px;border:0;border-radius:8px;background:#6c7bff;color:#fff;font-weight:600;cursor:pointer}
+button.g{background:#2a2e3b}button.r{background:#c0392b}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid #2a2e3b;flex-wrap:wrap}
+.row small{color:#8b90a0;display:block}
+.err{color:#ff6b6b}
+</style></head><body><div class="wrap">
+<h2>Studio</h2>
 
-const h = (s) => crypto.createHash("sha256").update(String(s)).digest();
-const hp = (p) => crypto.createHash("sha256").update(String(p)).digest("hex");
-const isUrl = (u) => /^https?:\/\/\S+$/.test(u);
+<div class="box" id="login">
+  <label>Mật khẩu quản trị</label>
+  <input id="pw" type="password">
+  <button onclick="login()">Đăng nhập</button>
+  <div class="err" id="lerr"></div>
+</div>
 
-export default async function handler(req, res) {
-  if (req.method !== "POST") return res.status(405).json({ error: "Sai phương thức" });
-  const { password, action, item, id } = req.body || {};
-  if (!process.env.ADMIN_PASSWORD || !crypto.timingSafeEqual(h(password), h(process.env.ADMIN_PASSWORD)))
-    return res.status(401).json({ error: "Sai mật khẩu" });
+<div id="app" hidden>
+  <div class="box">
+    <h3 id="ft">Đăng mới</h3>
+    <label>Mã cuối link (để trống = tự tạo ngẫu nhiên)</label>
+    <input id="slug" placeholder="vd: tool-a">
+    <label>Tiêu đề</label>
+    <input id="title">
+    <label>Nội dung nhận được ở cuối</label>
+    <textarea id="content"></textarea>
+    <label>Số giây chờ mỗi bước (5 đến 120)</label>
+    <input id="wait" type="number" value="15">
+    <label>Link ở mỗi bước (mỗi dòng một link, số dòng = số bước, để trống = 1 bước)</label>
+    <textarea id="sponsors" placeholder="https://..."></textarea>
+    <button onclick="save()">Đăng</button>
+    <button class="g" onclick="resetForm()">Làm mới</button>
+    <div class="err" id="ferr"></div>
+  </div>
+  <div class="box"><h3>Đã đăng</h3><div id="list"></div></div>
+</div>
 
-  try {
-    if (action === "list") {
-      const arr = (await cmd(["HGETALL", "links"])) || [];
-      const st = (await cmd(["HGETALL", "stats"])) || [];
-      const stats = {};
-      for (let i = 0; i < st.length; i += 2) stats[st[i]] = Number(st[i + 1]);
-      const items = [];
-      for (let i = 0; i < arr.length; i += 2) {
-        const d = JSON.parse(arr[i + 1]);
-        const slug = arr[i];
-        items.push({
-          slug, ...d,
-          password: undefined,
-          hasPassword: !!d.password,
-          views: stats[slug + ":v"] || 0,
-          completes: stats[slug + ":c"] || 0
-        });
-      }
-      items.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-      return res.json({ items });
-    }
-
-    if (action === "save") {
-      const slug = String(item.slug || "").trim() || crypto.randomBytes(4).toString("hex");
-      if (!/^[a-zA-Z0-9_-]{1,40}$/.test(slug))
-        return res.status(400).json({ error: "Mã chỉ gồm chữ, số, - và _" });
-
-      const steps = (Array.isArray(item.steps) ? item.steps : []).slice(0, 15).map((s) => ({
-        type: s.type === "wait" ? "wait" : "link",
-        url: String(s.url || "").trim(),
-        wait: Math.min(300, Math.max(3, Number(s.wait) || 10)),
-        label: String(s.label || "").slice(0, 60)
-      }));
-      for (const s of steps)
-        if (s.type === "link" && !isUrl(s.url))
-          return res.status(400).json({ error: "Có bước link chưa nhập đúng URL (phải bắt đầu bằng http)" });
-      if (!steps.length) steps.push({ type: "wait", url: "", wait: 10, label: "" });
-
-      const contentType = item.contentType === "redirect" ? "redirect" : "text";
-      const content = String(item.content || "");
-      if (contentType === "redirect" && !isUrl(content.trim()))
-        return res.status(400).json({ error: "Link chuyển hướng không hợp lệ" });
-
-      const old = await cmd(["HGET", "links", slug]);
-      const prev = old ? JSON.parse(old) : {};
-      let pass = prev.password || "";
-      if (item.clearPassword) pass = "";
-      if (item.password) pass = hp(item.password);
-
-      const data = {
-        title: String(item.title || "Lấy nội dung").slice(0, 100),
-        desc: String(item.desc || "").slice(0, 300),
-        color: /^#[0-9a-fA-F]{6}$/.test(item.color) ? item.color : "#6c7bff",
-        btnText: String(item.btnText || "").slice(0, 30),
-        contentType, content,
-        steps,
-        enabled: item.enabled !== false,
-        pauseHidden: !!item.pauseHidden,
-        expiresAt: Number(item.expiresAt) || 0,
-        maxCompletes: Math.max(0, Number(item.maxCompletes) || 0),
-        password: pass,
-        createdAt: prev.createdAt || Date.now()
-      };
-      await cmd(["HSET", "links", slug, JSON.stringify(data)]);
-      return res.json({ ok: true, slug });
-    }
-
-    if (action === "delete") {
-      await cmd(["HDEL", "links", id]);
-      await cmd(["HDEL", "stats", id + ":v", id + ":c"]);
-      return res.json({ ok: true });
-    }
-    return res.status(400).json({ error: "Hành động sai" });
-  } catch (e) {
-    return res.status(500).json({ error: e.message });
-  }
+<script>
+const $=(i)=>document.getElementById(i);
+let pw="",items=[];
+async function api(b){
+  const r=await fetch("/api/admin",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:pw,...b})});
+  const d=await r.json(); if(!r.ok) throw new Error(d.error); return d;
 }
+async function login(){
+  pw=$("pw").value;
+  try{await refresh();$("login").hidden=true;$("app").hidden=false;}
+  catch(e){$("lerr").textContent=e.message;}
+}
+async function refresh(){
+  items=(await api({action:"list"})).items;
+  $("list").innerHTML=items.map((it,i)=>`<div class="row"><div><b>${esc(it.title)}</b>
+    <small>${location.origin}/s/${esc(it.slug)} · ${it.sponsors.length||1} bước · ${it.wait}s</small></div>
+    <div><button class="g" onclick="copy('${esc(it.slug)}')">Copy link</button>
+    <button class="g" onclick="edit(${i})">Sửa</button>
+    <button class="r" onclick="del('${esc(it.slug)}')">Xoá</button></div></div>`).join("")||"<small>Chưa có gì.</small>";
+}
+const esc=(s)=>String(s).replace(/[&<>"']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function copy(s){navigator.clipboard.writeText(location.origin+"/s/"+s);}
+function edit(i){const it=items[i];$("ft").textContent="Sửa: "+it.slug;
+  $("slug").value=it.slug;$("title").value=it.title;$("content").value=it.content;
+  $("wait").value=it.wait;$("sponsors").value=it.sponsors.join("\n");scrollTo(0,0);}
+function resetForm(){$("ft").textContent="Đăng mới";["slug","title","content","sponsors"].forEach(x=>$(x).value="");$("wait").value=15;}
+async function save(){
+  $("ferr").textContent="";
+  try{
+    const item={slug:$("slug").value,title:$("title").value,content:$("content").value,
+      wait:$("wait").value,sponsors:$("sponsors").value.split("\n").map(s=>s.trim()).filter(Boolean)};
+    const d=await api({action:"save",item});
+    alert("Đã đăng: "+location.origin+"/s/"+d.slug);resetForm();refresh();
+  }catch(e){$("ferr").textContent=e.message;}
+}
+async function del(s){if(confirm("Xoá "+s+"?")){await api({action:"delete",id:s});refresh();}}
+</script></div></body></html>
