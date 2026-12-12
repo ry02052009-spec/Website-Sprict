@@ -20,7 +20,7 @@ export default async function handler(req, res) {
       const steps = d.steps && d.steps.length
         ? d.steps
         : (d.sponsors && d.sponsors.length
-            ? d.sponsors.map((u) => ({ type: "link", wait: d.wait || 15 }))
+            ? d.sponsors.map(() => ({ type: "link", wait: d.wait || 15 }))
             : [{ type: "wait", wait: d.wait || 10 }]);
 
       items.push({
@@ -45,6 +45,6 @@ export default async function handler(req, res) {
     res.setHeader("Cache-Control", "no-store");
     return res.json({ items });
   } catch (e) {
-    return res.status(500).json({ error: String(e && e.message || e) });
+    return res.status(500).json({ error: String((e && e.message) || e) });
   }
 }
