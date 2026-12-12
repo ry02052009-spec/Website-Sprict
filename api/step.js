@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { cmd } from "../lib/db.js";
+import { record } from "../lib/track.js";
 
 const EXPIRE = 1800000;
 const sign = (d) => crypto.createHmac("sha256", process.env.SECRET).update(d).digest("hex");
@@ -31,8 +32,10 @@ export default async function handler(req, res) {
           : [{ type: "wait", wait: link.wait || 10, url: "", label: "" }]);
     const total = steps.length;
 
+    // BẮT ĐẦU
     if (!token) {
       await cmd(["HINCRBY", "stats", id + ":v", 1]);
+      await record("view", id, req);
       const data = `${id}|0|${Date.now()}`;
       return res.json({
         token: `${data}|${sign(data)}`,
@@ -44,6 +47,7 @@ export default async function handler(req, res) {
       });
     }
 
+    // HOÀN THÀNH MỘT BƯỚC
     const parts = String(token).split("|");
     if (parts.length !== 4) return res.status(400).json({ error: "Token sai" });
     const [tid, n, ts, sig] = parts;
@@ -68,12 +72,17 @@ export default async function handler(req, res) {
         if (a.length !== b.length || !crypto.timingSafeEqual(a, b))
           return res.status(403).json({ error: "Sai mật khẩu nội dung" });
       }
+      await cmd(["HINCRBY", "stats", id + ":s" + idx, 1]);
       await cmd(["HINCRBY", "stats", id + ":c", 1]);
+      await record("step", id, req, { n: done });
+      await record("done", id, req, { n: done });
       return res.json({ done: true, type: link.contentType || "text", content: link.content || "" });
     }
+    await cmd(["HINCRBY", "stats", id + ":s" + idx, 1]);
+    await record("step", id, req, { n: done });
     const next = `${id}|${done}|${Date.now()}`;
     return res.json({ token: `${next}|${sign(next)}` });
   } catch (e) {
-    return res.status(500).json({ error: String(e && e.message || e) });
+    return res.status(500).json({ error: String((e && e.message) || e) });
   }
 }
