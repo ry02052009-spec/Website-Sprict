@@ -38,9 +38,8 @@
 </div>
 
 <script>
-  // Dán Site Key của Cloudflare Turnstile vào đây (để trống nếu chưa dùng)
-  const TURNSTILE_SITEKEY = "";
-  const WAIT = 15; // phải khớp với WAIT ở api/step.js (giây)
+  const TURNSTILE_SITEKEY = ""; // dán Site Key Cloudflare Turnstile (để trống nếu chưa dùng)
+  const WAIT = 15;              // phải khớp WAIT trong api/step.js
 
   const $ = (i) => document.getElementById(i);
   const id = new URLSearchParams(location.search).get("id") || "";
@@ -89,10 +88,10 @@
         if (TURNSTILE_SITEKEY && !cfToken) throw new Error("Hãy hoàn thành captcha trước");
         const d = await call({ cf: cfToken });
         token = d.token; total = d.total; sponsors = d.sponsors;
-        $("title").textContent = d.title; $("cf").remove();
+        $("title").textContent = d.title;
+        if ($("cf")) $("cf").remove();
         drawSteps();
       }
-      // Mở link tài trợ của bước hiện tại (do người dùng bấm nên không bị chặn popup)
       if (sponsors[cur]) window.open(sponsors[cur], "_blank", "noopener");
       await countdown();
       const d = await call({ token });
@@ -110,7 +109,7 @@
     }
   };
 
-  if (!id) $("err").textContent = "Thiếu ID. Dùng link dạng ?id=abc";
+  if (!id) $("err").textContent = "Thiếu ID. Dùng link dạng ?id=test1";
 </script>
 </body>
 </html>
