@@ -37,9 +37,10 @@ export default async function handler(req, res) {
     }
 
     if (action === "save") {
-      const slug = String(item.slug || "").trim() || crypto.randomBytes(4).toString("hex");
-      if (slug.length > 60 || /[\/\\?#%\s]/.test(slug))
-        return res.status(400).json({ error: "Mã không được có dấu cách hoặc các ký tự / \\ ? # %" });
+      // Mã tự do: gõ gì cũng được, chỉ đổi / \ ? # % thành - vì chúng phá đường link
+      const slug = String(item.slug || "").trim().replace(/[\/\\?#%]/g, "-") || crypto.randomBytes(4).toString("hex");
+      if (slug.length > 100)
+        return res.status(400).json({ error: "Mã tối đa 100 ký tự" });
 
       const steps = (Array.isArray(item.steps) ? item.steps : []).slice(0, 15).map((s) => ({
         type: s.type === "wait" ? "wait" : "link",
