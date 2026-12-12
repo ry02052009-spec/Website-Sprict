@@ -1,7 +1,7 @@
 import crypto from "crypto";
 
-const WAIT = 15000;      // mỗi bước phải đợi tối thiểu 15 giây
-const EXPIRE = 600000;   // token sống 10 phút
+const WAIT = 15000;
+const EXPIRE = 600000;
 
 const sign = (d) =>
   crypto.createHmac("sha256", process.env.SECRET).update(d).digest("hex");
@@ -11,7 +11,7 @@ function getLinks() {
 }
 
 async function checkTurnstile(cf, ip) {
-  if (!process.env.TURNSTILE_SECRET) return true; // chưa bật thì bỏ qua
+  if (!process.env.TURNSTILE_SECRET) return true;
   if (!cf) return false;
   const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
     method: "POST",
@@ -30,13 +30,11 @@ export default async function handler(req, res) {
   const sponsors = Array.isArray(link.sponsors) ? link.sponsors : [];
   const total = Math.max(1, sponsors.length);
 
-  // Bắt đầu: kiểm tra captcha rồi cấp token
   if (!token) {
     const ip = (req.headers["x-forwarded-for"] || "").split(",")[0].trim();
     if (!(await checkTurnstile(cf, ip)))
       return res.status(403).json({ error: "Xác minh captcha thất bại" });
-    const ts = Date.now();
-    const data = `${id}|0|${ts}`;
+    const data = `${id}|0|${Date.now()}`;
     return res.json({
       token: `${data}|${sign(data)}`,
       total,
@@ -45,12 +43,10 @@ export default async function handler(req, res) {
     });
   }
 
-  // Hoàn thành một bước
   const parts = String(token).split("|");
   if (parts.length !== 4) return res.status(400).json({ error: "Token sai" });
   const [tid, n, ts, sig] = parts;
-  const data = `${tid}|${n}|${ts}`;
-  const expected = sign(data);
+  const expected = sign(`${tid}|${n}|${ts}`);
   if (tid !== id || sig.length !== expected.length ||
       !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected)))
     return res.status(403).json({ error: "Token không hợp lệ" });
