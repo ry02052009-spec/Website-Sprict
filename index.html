@@ -5,7 +5,8 @@
 <style>
 :root{--bg:#0f1117;--card:#181b24;--text:#e8eaf0;--muted:#8b90a0;--accent:#6c7bff;--ok:#2ecc71}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;padding:16px}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;padding:16px}
+.center{display:flex;align-items:center;justify-content:center;min-height:calc(100vh - 32px)}
 .card{width:100%;max-width:480px;background:var(--card);border-radius:16px;padding:28px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.4)}
 h2{margin:0 0 6px}.muted{color:var(--muted);font-size:14px;white-space:pre-line}
 .steps{display:flex;gap:6px;margin:20px 0}
@@ -19,8 +20,41 @@ input,textarea{width:100%;margin-top:12px;background:#0f1117;color:var(--text);b
 textarea{height:170px}
 .err{color:#ff6b6b;margin-top:12px;font-size:14px}
 #cnt{font-size:34px;font-weight:700;margin:8px 0;display:none}
+a.back{display:inline-block;color:var(--muted);font-size:13px;margin-bottom:14px;text-decoration:none}
+
+/* Trang chủ */
+#home{max-width:960px;margin:0 auto}
+#home h1{text-align:center;margin:24px 0 4px}
+#home .sub{text-align:center;color:var(--muted);margin-bottom:18px}
+#q{max-width:480px;margin:0 auto 20px;display:block;font-family:inherit}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.item{display:block;text-decoration:none;color:inherit;background:var(--card);border-radius:14px;padding:18px;border-top:4px solid var(--c);transition:transform .15s,box-shadow .15s}
+.item:hover{transform:translateY(-3px);box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.item h3{margin:0 0 6px;font-size:17px}
+.item p{margin:0 0 12px;color:var(--muted);font-size:13px;white-space:pre-line}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tag{font-size:12px;padding:3px 9px;border-radius:10px;background:#2a2e3b}
+.tag.hl{background:var(--c);color:#fff}
+.tag.warn{background:#7a5a1e}
+.meta{font-size:12px;color:var(--muted)}
+.go{margin-top:12px;padding:10px;border-radius:8px;background:var(--c);color:#fff;text-align:center;font-weight:600;font-size:14px}
+.empty{text-align:center;color:var(--muted);padding:40px 0}
 </style></head><body>
+
+<!-- TRANG CHỦ: danh sách bài -->
+<div id="home" hidden>
+  <h1>Danh sách nội dung</h1>
+  <div class="sub" id="count">Đang tải...</div>
+  <input id="q" placeholder="Tìm theo tên hoặc mô tả..." oninput="renderList()">
+  <div class="grid" id="list"></div>
+  <div class="empty" id="empty" hidden>Chưa có bài nào.</div>
+  <div class="err" id="herr" style="text-align:center"></div>
+</div>
+
+<!-- TRANG VƯỢT LINK -->
+<div id="gate" class="center" hidden>
 <div class="card">
+  <a class="back" href="/">← Về danh sách</a>
   <h2 id="title">Lấy nội dung</h2>
   <div class="muted" id="desc"></div>
   <div class="steps" id="steps"></div>
@@ -33,12 +67,54 @@ textarea{height:170px}
   <button class="g" id="copy" hidden>Copy nội dung</button>
   <div class="err" id="err"></div>
 </div>
+</div>
+
 <script>
 const $=(i)=>document.getElementById(i);
-const m=location.pathname.match(/^\/s\/([^/]+)/);
+const esc=(s)=>String(s).replace(/[&<>"']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const m=location.pathname.match(/^\/s\/(.+)$/);
 const id=m?decodeURIComponent(m[1]):(new URLSearchParams(location.search).get("id")||"");
-let token=null,steps=[],total=1,cur=0,pauseHidden=false,btnText="";
 
+/* ---------- TRANG CHỦ ---------- */
+let all=[];
+function fmtSec(s){return s>=60?Math.floor(s/60)+" phút"+(s%60?" "+s%60+" giây":""):s+" giây";}
+function renderList(){
+  const q=$("q").value.toLowerCase();
+  const arr=all.filter(it=>(it.title+" "+it.desc+" "+it.slug).toLowerCase().includes(q));
+  $("empty").hidden=arr.length>0;
+  $("count").textContent=all.length+" bài đang mở";
+  $("list").innerHTML=arr.map(it=>{
+    const parts=[];
+    if(it.linkSteps)parts.push(it.linkSteps+" link");
+    if(it.waitSteps)parts.push(it.waitSteps+" đợi");
+    const exp=it.expiresAt?"Hết hạn: "+new Date(it.expiresAt).toLocaleString():"";
+    return `<a class="item" style="--c:${esc(it.color)}" href="/s/${encodeURIComponent(it.slug)}">
+      <h3>${esc(it.title)}</h3>
+      ${it.desc?`<p>${esc(it.desc)}</p>`:""}
+      <div class="tags">
+        <span class="tag hl">${it.totalSteps} bước vượt</span>
+        <span class="tag">${parts.join(" + ")}</span>
+        <span class="tag">~${fmtSec(it.totalSeconds)}</span>
+        ${it.hasPassword?'<span class="tag warn">Có mật khẩu</span>':""}
+        ${it.contentType==="redirect"?'<span class="tag">Chuyển hướng</span>':""}
+        ${it.remaining?`<span class="tag warn">Còn ${it.remaining} lượt</span>`:""}
+      </div>
+      <div class="meta">${it.completes} lượt hoàn thành · ${it.views} lượt xem${exp?" · "+esc(exp):""}</div>
+      <div class="go">Bắt đầu vượt →</div>
+    </a>`;
+  }).join("");
+}
+async function loadHome(){
+  $("home").hidden=false;
+  try{
+    const r=await fetch("/api/list");const d=await r.json();
+    if(!r.ok)throw new Error(d.error||"Lỗi tải danh sách");
+    all=d.items;renderList();
+  }catch(e){$("herr").textContent=e.message;$("count").textContent="";}
+}
+
+/* ---------- TRANG VƯỢT LINK ---------- */
+let token=null,steps=[],total=1,cur=0,pauseHidden=false,btnText="";
 function draw(){$("steps").innerHTML=Array.from({length:total},(_,i)=>`<div class="dot ${i<cur?"done":i===cur?"on":""}"></div>`).join("");}
 async function call(b){
   const r=await fetch("/api/step",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,...b})});
@@ -61,40 +137,44 @@ function label(){
   const s=steps[cur];
   return (s&&s.label)||(s&&s.type==="link"?"Mở link & bắt đầu đếm":"Bắt đầu đếm");
 }
-$("btn").onclick=async()=>{
-  $("err").textContent="";$("btn").disabled=true;
-  try{
-    if(!token){
-      const d=await call({});
-      token=d.token;steps=d.steps;total=d.total;pauseHidden=d.pauseHidden;btnText=d.btnText;
-      $("title").textContent=d.title;$("desc").textContent=d.desc||"";
-      document.documentElement.style.setProperty("--accent",d.color||"#6c7bff");
-      if(d.needsPassword)$("pw").hidden=false;
-      draw();
-    }
-    const s=steps[cur];
-    if(s.type==="link"&&s.url)window.open(s.url,"_blank","noopener");
-    await countdown(s.wait);
-    const d=await call({token,password:$("pw").value});
-    cur++;draw();
-    if(d.done){
-      $("pw").hidden=true;
-      if(d.type==="redirect"){
-        $("msg").textContent="Hoàn tất! Đang chuyển hướng...";
-        $("btn").textContent=btnText||"Mở link ngay";$("btn").disabled=false;
-        $("btn").onclick=()=>{location.href=d.content;};
-        setTimeout(()=>{location.href=d.content;},1500);
-      }else{
-        $("btn").hidden=true;
-        $("msg").textContent="Hoàn tất! Nội dung của bạn:";
-        $("out").hidden=false;$("out").value=d.content;$("copy").hidden=false;
-        $("copy").onclick=()=>{navigator.clipboard.writeText(d.content);$("copy").textContent="Đã copy!";};
+function initGate(){
+  $("gate").hidden=false;
+  $("btn").onclick=async()=>{
+    $("err").textContent="";$("btn").disabled=true;
+    try{
+      if(!token){
+        const d=await call({});
+        token=d.token;steps=d.steps;total=d.total;pauseHidden=d.pauseHidden;btnText=d.btnText;
+        $("title").textContent=d.title;$("desc").textContent=d.desc||"";
+        document.documentElement.style.setProperty("--accent",d.color||"#6c7bff");
+        if(d.needsPassword)$("pw").hidden=false;
+        draw();
       }
-    }else{
-      token=d.token;$("msg").textContent="Xong bước "+cur+"/"+total+".";
-      $("btn").textContent=(btnText&&cur===total-1)?btnText:label();$("btn").disabled=false;
-    }
-  }catch(e){$("err").textContent=e.message;$("btn").disabled=false;}
-};
-if(!id){$("err").textContent="Thiếu mã link.";$("btn").disabled=true;}
+      const s=steps[cur];
+      if(s.type==="link"&&s.url)window.open(s.url,"_blank","noopener");
+      await countdown(s.wait);
+      const d=await call({token,password:$("pw").value});
+      cur++;draw();
+      if(d.done){
+        $("pw").hidden=true;
+        if(d.type==="redirect"){
+          $("msg").textContent="Hoàn tất! Đang chuyển hướng...";
+          $("btn").textContent=btnText||"Mở link ngay";$("btn").disabled=false;
+          $("btn").onclick=()=>{location.href=d.content;};
+          setTimeout(()=>{location.href=d.content;},1500);
+        }else{
+          $("btn").hidden=true;
+          $("msg").textContent="Hoàn tất! Nội dung của bạn:";
+          $("out").hidden=false;$("out").value=d.content;$("copy").hidden=false;
+          $("copy").onclick=()=>{navigator.clipboard.writeText(d.content);$("copy").textContent="Đã copy!";};
+        }
+      }else{
+        token=d.token;$("msg").textContent="Xong bước "+cur+"/"+total+".";
+        $("btn").textContent=(btnText&&cur===total-1)?btnText:label();$("btn").disabled=false;
+      }
+    }catch(e){$("err").textContent=e.message;$("btn").disabled=false;}
+  };
+}
+
+if(id)initGate();else loadHome();
 </script></body></html>
