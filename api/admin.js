@@ -40,8 +40,7 @@ export default async function handler(req, res) {
     /* ---------- LƯU BÀI ---------- */
     if (action === "save") {
       const slug = String(item.slug || "").trim().replace(/[\/\\?#%]/g, "-") || crypto.randomBytes(4).toString("hex");
-      if (slug.length > 100) return res.status(400).json({ error: "Mã tối đa 100 ký tự" });
-
+            if (slug.length > 1000) return res.status(400).json({ error: "Mã tối đa 1000 ký tự" });
       const steps = (Array.isArray(item.steps) ? item.steps : []).slice(0, 15).map((s) => ({
         type: s.type === "wait" ? "wait" : "link",
         url: String(s.url || "").trim(),
