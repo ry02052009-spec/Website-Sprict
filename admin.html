@@ -6,7 +6,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none !important}
 body{margin:0;background:radial-gradient(1000px 500px at 50% -200px,#232a55 0,#0b0d14 60%);color:#e8eaf0;font-family:system-ui,sans-serif;padding:20px}
-.wrap{max-width:1000px;margin:auto}
+.wrap{max-width:1100px;margin:auto}
 .box{background:#161a25;border:1px solid #232838;border-radius:14px;padding:18px;margin-bottom:16px}
 input,textarea,select{width:100%;background:#0f1117;color:#e8eaf0;border:1px solid #2a2e3b;border-radius:8px;padding:10px;margin:4px 0 12px;font-family:inherit}
 input[type=checkbox]{width:auto;margin:0 8px 0 0}input[type=color]{padding:2px;height:40px}
@@ -23,8 +23,8 @@ button.g{background:#2a2e3b}button.r{background:#c0392b}button.s{padding:6px 10p
 .step .r2{display:flex;gap:6px;margin-top:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}
 .row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid #2a2e3b;flex-wrap:wrap}
 .row small{color:#8b90a0;display:block;margin-top:2px}
-.tag{font-size:11px;padding:2px 7px;border-radius:10px;background:#2a2e3b;margin-left:6px}
-.tag.on{background:#1e6b3a}.tag.off{background:#7a2a2a}
+.tag{font-size:11px;padding:2px 7px;border-radius:10px;background:#2a2e3b;margin-left:6px;white-space:nowrap}
+.tag.on{background:#1e6b3a}.tag.off{background:#7a2a2a}.tag.wn{background:#7a5a1e}
 .err{color:#ff6b6b}h3{margin:0 0 12px}
 .btns{display:flex;gap:6px;flex-wrap:wrap}
 .tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
@@ -56,6 +56,9 @@ th{color:#8b90a0;font-weight:600;border-top:0}
 .k-view{color:#6c7bff}.k-step{color:#f1c40f}.k-done{color:#2ecc71}
 .three{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
 @media(max-width:760px){.three{grid-template-columns:1fr}}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.mbox{background:#161a25;border:1px solid #232838;border-radius:14px;padding:20px;max-width:440px;width:100%}
+.over{color:#ff6b6b;font-weight:700}
 </style></head><body><div class="wrap">
 <h2>Studio</h2>
 
@@ -79,7 +82,7 @@ th{color:#8b90a0;font-weight:600;border-top:0}
   <h3 id="ft">Đăng mới</h3>
   <div class="grid">
     <div><label>Mã cuối link (trống = tự tạo)</label><input id="slug" placeholder="vd: tool-a"></div>
-    <div><label>Tiêu đề</label><input id="title"></div>
+    <div><label>Tiêu đề (hiện to trên trang người dùng)</label><input id="title" placeholder="vd: Đề bài tập"></div>
   </div>
   <label>Mô tả ngắn (hiện dưới tiêu đề)</label>
   <input id="desc">
@@ -96,7 +99,7 @@ th{color:#8b90a0;font-weight:600;border-top:0}
   <div class="grid">
     <div><label>Kiểu nội dung</label>
       <select id="ctype"><option value="text">Văn bản / key</option><option value="redirect">Chuyển hướng tới link</option></select></div>
-    <div><label>Chữ trên nút cuối (tuỳ chọn)</label><input id="btnText" placeholder="vd: Nhận ngay"></div>
+    <div><label>Chữ trên nút cuối (trống = "Lấy nội dung")</label><input id="btnText" placeholder="vd: Nhận ngay"></div>
   </div>
   <label>Nội dung (hoặc link nếu chọn chuyển hướng)</label>
   <textarea id="content"></textarea>
@@ -110,6 +113,7 @@ th{color:#8b90a0;font-weight:600;border-top:0}
   </div>
   <div class="cb"><input type="checkbox" id="enabled" checked>Bật link (tắt = người dùng không vào được)</div>
   <div class="cb"><input type="checkbox" id="pauseHidden">Tạm dừng đếm khi người dùng rời tab</div>
+  <div class="cb"><input type="checkbox" id="manual">Chế độ thủ công: không tự mở link, người dùng tự bấm "Mở link" và bấm "Tiếp tục" để sang bước kế (mặc định tắt)</div>
   <div class="cb" id="clrRow" hidden><input type="checkbox" id="clrPass">Xoá mật khẩu hiện tại</div>
 
   <div class="btns" style="margin-top:14px">
@@ -187,13 +191,6 @@ th{color:#8b90a0;font-weight:600;border-top:0}
 
 <div id="p4" hidden>
   <div class="box">
-    <h3>Tự động chặn</h3>
-    <label>Tự chặn khi một người hoàn thành quá ... lượt trong 1 ngày (0 = tắt)</label>
-    <input id="autoLimit" type="number" min="0" value="0">
-    <button onclick="saveLimit()">Lưu</button>
-    <span id="limMsg" style="margin-left:10px;color:#2ecc71"></span>
-  </div>
-  <div class="box">
     <h3>Người dùng</h3>
     <div class="btns" style="margin-bottom:10px">
       <input id="uq" placeholder="Tìm theo mã, quốc gia, thành phố..." oninput="renderUsers()" style="margin:0;flex:1;min-width:200px">
@@ -201,13 +198,20 @@ th{color:#8b90a0;font-weight:600;border-top:0}
     </div>
     <div class="err" id="uerr"></div>
     <div class="scroll"><table>
-      <thead><tr><th>Mã</th><th>Vị trí</th><th>Thiết bị</th><th>Hôm nay (xem/bước/xong)</th><th>Tổng (xem/bước/xong)</th><th>Trạng thái</th><th></th></tr></thead>
+      <thead><tr><th>Mã</th><th>Vị trí</th><th>Thiết bị</th><th>Hoàn thành<br>ngày / tuần / năm</th><th>Giới hạn<br>ngày / tuần / năm</th><th>Tổng<br>xem / bước / xong</th><th>Trạng thái</th><th></th></tr></thead>
       <tbody id="utb"></tbody>
     </table></div>
-    <small style="color:#8b90a0;display:block;margin-top:8px">Mã là mã băm một chiều từ IP. Chặn theo IP nên người dùng chung mạng có thể bị ảnh hưởng, và người đổi IP/VPN sẽ qua được.</small>
+    <small style="color:#8b90a0;display:block;margin-top:8px">Mã là mã băm một chiều từ IP. Giới hạn: người đạt mức sẽ không vượt thêm được cho đến kỳ sau. Chặn theo IP nên người dùng chung mạng có thể bị ảnh hưởng, người đổi IP/VPN sẽ qua được.</small>
   </div>
 </div>
 </div>
+
+<div class="modal" id="um" hidden><div class="mbox">
+  <h3 id="umt"></h3>
+  <div id="umBody"></div>
+  <div class="btns"><button onclick="umOk()">Xác nhận</button><button class="g" onclick="umClose()">Huỷ</button></div>
+  <div class="err" id="umerr"></div>
+</div></div>
 
 <script>
 const $=(i)=>document.getElementById(i);
@@ -238,7 +242,7 @@ function renderList(){
     const exp=it.expiresAt?" · hết hạn "+new Date(it.expiresAt).toLocaleString():"";
     return `<div class="row"><div>
       <b>${esc(it.title)}</b><span class="tag ${it.enabled!==false?"on":"off"}">${it.enabled!==false?"đang bật":"đã tắt"}</span>
-      ${it.hasPassword?'<span class="tag">có mật khẩu</span>':""}
+      ${it.hasPassword?'<span class="tag">có mật khẩu</span>':""}${it.manual?'<span class="tag">thủ công</span>':""}
       <small>${esc(location.origin)}/s/${esc(it.slug)}</small>
       <small>${it.steps.length} bước · ${it.views} lượt xem · ${it.completes} hoàn thành${it.maxCompletes?" / "+it.maxCompletes:""}${exp}</small>
     </div><div class="btns">
@@ -275,7 +279,7 @@ function fill(it,keepSlug){
   $("slug").value=keepSlug?it.slug:"";$("title").value=it.title||"";$("desc").value=it.desc||"";
   $("ctype").value=it.contentType||"text";$("btnText").value=it.btnText||"";$("content").value=it.content||"";
   $("color").value=it.color||"#6c7bff";$("exp").value=toLocal(it.expiresAt);$("maxc").value=it.maxCompletes||0;
-  $("enabled").checked=it.enabled!==false;$("pauseHidden").checked=!!it.pauseHidden;
+  $("enabled").checked=it.enabled!==false;$("pauseHidden").checked=!!it.pauseHidden;$("manual").checked=!!it.manual;
   $("pass").value="";$("clrPass").checked=false;$("clrRow").hidden=!(keepSlug&&it.hasPassword);
   steps=(it.steps||[]).map(s=>({...s}));renderSteps();
 }
@@ -288,118 +292,3 @@ async function save(){
   $("ferr").textContent="";
   try{
     const item={
-      slug:$("slug").value,title:$("title").value,desc:$("desc").value,
-      contentType:$("ctype").value,content:$("content").value,btnText:$("btnText").value,
-      color:$("color").value,expiresAt:$("exp").value?new Date($("exp").value).getTime():0,
-      maxCompletes:$("maxc").value,enabled:$("enabled").checked,pauseHidden:$("pauseHidden").checked,
-      password:$("pass").value,clearPassword:$("clrPass").checked,steps
-    };
-    const d=await api({action:"save",item});
-    alert("Đã đăng: "+location.origin+"/s/"+encodeURIComponent(d.slug));
-    resetForm();refresh();
-  }catch(e){$("ferr").textContent=e.message;}
-}
-async function toggle(i){
-  const it=items[i];
-  try{await api({action:"save",item:{...it,enabled:it.enabled===false,password:"",clearPassword:false}});refresh();}
-  catch(e){alert(e.message);}
-}
-async function del(i){const s=items[i].slug;if(confirm("Xoá "+s+"?")){await api({action:"delete",id:s});refresh();}}
-
-async function loadAds(){
-  try{const a=await api({action:"getAds"});$("adHome").value=a.home;$("adGate").value=a.gate;$("adWait").value=a.wait;}
-  catch(e){$("aerr").textContent=e.message;}
-}
-async function saveAds(){
-  $("aerr").textContent="";$("adMsg").textContent="";
-  try{await api({action:"saveAds",item:{home:$("adHome").value,gate:$("adGate").value,wait:$("adWait").value}});$("adMsg").textContent="Đã lưu!";}
-  catch(e){$("aerr").textContent=e.message;}
-}
-
-const KIND={view:["Mở trang","k-view"],step:["Qua bước","k-step"],done:["Hoàn thành","k-done"]};
-function hbars(el,arr){
-  const max=Math.max(1,...arr.map(a=>a[1]));
-  $(el).innerHTML=arr.map(([k,v])=>`<div class="hb"><span class="n" title="${esc(k)}">${esc(k)}</span>
-    <span class="t"><i style="width:${v/max*100}%"></i></span><span class="v">${nf(v)}</span></div>`).join("")||"<small style='color:#8b90a0'>Chưa có dữ liệu</small>";
-}
-async function loadStats(){
-  $("serr").textContent="";$("smsg").textContent="Đang tải...";
-  try{
-    const a=await api({action:"analytics"});
-    const t=a.totals,td=t.today;
-    const card=(label,val,sub,c)=>`<div class="stat" style="--c:${c}"><span>${label}</span><b>${val}</b>${sub?`<em>${sub}</em>`:""}</div>`;
-    $("cards").innerHTML=
-      card("Lượt xem",nf(t.views),"hôm nay +"+nf(td.v),"#6c7bff")+
-      card("Người truy cập",nf(t.uv),"không trùng lặp","#9b59b6")+
-      card("Lượt qua bước",nf(t.steps),"hôm nay +"+nf(td.s),"#f1c40f")+
-      card("Hoàn thành",nf(t.completes),"hôm nay +"+nf(td.c),"#2ecc71")+
-      card("Tỉ lệ hoàn thành",t.rate+"%","","#1abc9c")+
-      card("Hiển thị QC",nf(t.adTotal),"hôm nay +"+nf(td.ad),"#e67e22")+
-      card("QC trang chủ",nf(t.adHome),"","#e67e22")+
-      card("QC cổng vượt",nf(t.adGate),"","#e67e22")+
-      card("QC lúc đếm",nf(t.adWait),"","#e67e22");
-
-    const mx=Math.max(1,...a.days.flatMap(d=>[d.v,d.s,d.c,d.ad]));
-    const bar=(v,c)=>`<i title="${v}" style="height:${v/mx*100}%;background:${c}"></i>`;
-    $("chart").innerHTML=a.days.map(d=>`<div class="col"><div class="bars">${bar(d.v,"#6c7bff")}${bar(d.s,"#f1c40f")}${bar(d.c,"#2ecc71")}${bar(d.ad,"#e67e22")}</div><small>${d.d.slice(8)}/${d.d.slice(5,7)}</small></div>`).join("");
-
-    $("tbl").innerHTML=a.slugs.map(s=>{
-      const fm=Math.max(1,...s.funnel);
-      return `<tr><td><b>${esc(s.title)}</b><br><small style="color:#8b90a0">${esc(s.slug)}</small></td>
-        <td>${nf(s.views)}</td><td>${nf(s.uv)}</td><td>${nf(s.completes)}</td><td>${s.rate}%</td>
-        <td>${nf(s.adGate)}</td><td>${nf(s.adWait)}</td>
-        <td><div class="funnel">${s.funnel.map((v,i)=>`<i title="Bước ${i+1}: ${v}" style="height:${Math.max(2,v/fm*34)}px"></i>`).join("")}</div>
-        <small style="color:#8b90a0">${s.funnel.join(" → ")}</small></td></tr>`;
-    }).join("")||"<tr><td colspan=8>Chưa có bài.</td></tr>";
-
-    hbars("geo",a.geo);hbars("dev",a.dev);hbars("brw",a.brw);
-
-    $("evs").innerHTML=a.events.map(e=>{
-      const k=KIND[e.k]||[e.k,""];
-      return `<tr><td>${new Date(e.t).toLocaleString("vi-VN")}</td>
-        <td class="${k[1]}">${k[0]}${e.n?" (bước "+e.n+")":""}</td>
-        <td>${esc(e.title)}</td><td>${esc(e.c)}${e.city?" · "+esc(e.city):""}</td>
-        <td>${esc(e.dv)} · ${esc(e.br)}</td><td><code>${esc(e.ip)}</code></td></tr>`;
-    }).join("")||"<tr><td colspan=6>Chưa có hoạt động.</td></tr>";
-    $("smsg").textContent="Cập nhật lúc "+new Date().toLocaleTimeString("vi-VN");
-  }catch(e){$("serr").textContent=e.message;$("smsg").textContent="";}
-}
-
-let users=[];
-async function loadUsers(){
-  $("uerr").textContent="";
-  try{const a=await api({action:"users"});users=a.users;$("autoLimit").value=a.limit;renderUsers();}
-  catch(e){$("uerr").textContent=e.message;}
-}
-function renderUsers(){
-  const q=$("uq").value.toLowerCase();
-  $("utb").innerHTML=users.filter(u=>(u.ip+" "+(u.c||"")+" "+(u.city||"")).toLowerCase().includes(q)).map(u=>{
-    const st=[];
-    if(u.blocked)st.push(`<span class="tag off" title="${esc(u.blocked.reason||"")}">đã chặn${u.blocked.auto?" (tự động)":""}</span>`);
-    if(u.warned)st.push(`<span class="tag" style="background:#7a5a1e" title="${esc(u.warned.msg||"")}">đã cảnh cáo</span>`);
-    if(!st.length)st.push('<span class="tag on">bình thường</span>');
-    return `<tr><td><code>${esc(u.ip)}</code></td>
-      <td>${esc(u.c||"??")}${u.city?" · "+esc(u.city):""}</td>
-      <td>${esc(u.dv||"")} · ${esc(u.br||"")}</td>
-      <td>${nf(u.dtv)} / ${nf(u.dts)} / <b>${nf(u.dtc)}</b></td>
-      <td>${nf(u.tv)} / ${nf(u.ts)} / ${nf(u.tc)}</td>
-      <td>${st.join("")}</td>
-      <td><div class="btns">
-        ${u.warned?`<button class="g s" onclick="uact('${u.ip}','unwarn')">Gỡ cảnh cáo</button>`:`<button class="g s" onclick="uact('${u.ip}','warn')">Cảnh cáo</button>`}
-        ${u.blocked?`<button class="g s" onclick="uact('${u.ip}','unblock')">Bỏ chặn</button>`:`<button class="r s" onclick="uact('${u.ip}','block')">Chặn</button>`}
-      </div></td></tr>`;
-  }).join("")||"<tr><td colspan=7>Chưa có người dùng.</td></tr>";
-}
-async function uact(ip,op){
-  let text="";
-  if(op==="block"){text=prompt("Lý do chặn:","Vượt link quá nhiều / vi phạm điều khoản");if(text===null)return;}
-  if(op==="warn"){text=prompt("Nội dung cảnh cáo:","Bạn đang vượt link quá nhiều. Nếu tiếp tục bạn sẽ bị chặn.");if(text===null)return;}
-  try{await api({action:"userAction",item:{ip,op,text}});loadUsers();}catch(e){alert(e.message);}
-}
-async function saveLimit(){
-  $("limMsg").textContent="";
-  try{await api({action:"setLimit",item:{limit:$("autoLimit").value}});$("limMsg").textContent="Đã lưu!";}
-  catch(e){$("uerr").textContent=e.message;}
-}
-resetForm();
-</script></div></body></html>
