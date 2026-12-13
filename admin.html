@@ -292,3 +292,146 @@ async function save(){
   $("ferr").textContent="";
   try{
     const item={
+      slug:$("slug").value,title:$("title").value,desc:$("desc").value,
+      contentType:$("ctype").value,content:$("content").value,btnText:$("btnText").value,
+      color:$("color").value,expiresAt:$("exp").value?new Date($("exp").value).getTime():0,
+      maxCompletes:$("maxc").value,enabled:$("enabled").checked,pauseHidden:$("pauseHidden").checked,
+      manual:$("manual").checked,
+      password:$("pass").value,clearPassword:$("clrPass").checked,steps
+    };
+    const d=await api({action:"save",item});
+    alert("Đã đăng: "+location.origin+"/s/"+encodeURIComponent(d.slug));
+    resetForm();refresh();
+  }catch(e){$("ferr").textContent=e.message;}
+}
+async function toggle(i){
+  const it=items[i];
+  try{await api({action:"save",item:{...it,enabled:it.enabled===false,password:"",clearPassword:false}});refresh();}
+  catch(e){alert(e.message);}
+}
+async function del(i){const s=items[i].slug;if(confirm("Xoá "+s+"?")){await api({action:"delete",id:s});refresh();}}
+
+async function loadAds(){
+  try{const a=await api({action:"getAds"});$("adHome").value=a.home;$("adGate").value=a.gate;$("adWait").value=a.wait;}
+  catch(e){$("aerr").textContent=e.message;}
+}
+async function saveAds(){
+  $("aerr").textContent="";$("adMsg").textContent="";
+  try{await api({action:"saveAds",item:{home:$("adHome").value,gate:$("adGate").value,wait:$("adWait").value}});$("adMsg").textContent="Đã lưu!";}
+  catch(e){$("aerr").textContent=e.message;}
+}
+
+const KIND={view:["Mở trang","k-view"],step:["Qua bước","k-step"],done:["Hoàn thành","k-done"]};
+function hbars(el,arr){
+  const max=Math.max(1,...arr.map(a=>a[1]));
+  $(el).innerHTML=arr.map(([k,v])=>`<div class="hb"><span class="n" title="${esc(k)}">${esc(k)}</span>
+    <span class="t"><i style="width:${v/max*100}%"></i></span><span class="v">${nf(v)}</span></div>`).join("")||"<small style='color:#8b90a0'>Chưa có dữ liệu</small>";
+}
+async function loadStats(){
+  $("serr").textContent="";$("smsg").textContent="Đang tải...";
+  try{
+    const a=await api({action:"analytics"});
+    const t=a.totals,td=t.today;
+    const card=(label,val,sub,c)=>`<div class="stat" style="--c:${c}"><span>${label}</span><b>${val}</b>${sub?`<em>${sub}</em>`:""}</div>`;
+    $("cards").innerHTML=
+      card("Lượt xem",nf(t.views),"hôm nay +"+nf(td.v),"#6c7bff")+
+      card("Người truy cập",nf(t.uv),"không trùng lặp","#9b59b6")+
+      card("Lượt qua bước",nf(t.steps),"hôm nay +"+nf(td.s),"#f1c40f")+
+      card("Hoàn thành",nf(t.completes),"hôm nay +"+nf(td.c),"#2ecc71")+
+      card("Tỉ lệ hoàn thành",t.rate+"%","","#1abc9c")+
+      card("Hiển thị QC",nf(t.adTotal),"hôm nay +"+nf(td.ad),"#e67e22")+
+      card("QC trang chủ",nf(t.adHome),"","#e67e22")+
+      card("QC cổng vượt",nf(t.adGate),"","#e67e22")+
+      card("QC lúc đếm",nf(t.adWait),"","#e67e22");
+
+    const mx=Math.max(1,...a.days.flatMap(d=>[d.v,d.s,d.c,d.ad]));
+    const bar=(v,c)=>`<i title="${v}" style="height:${v/mx*100}%;background:${c}"></i>`;
+    $("chart").innerHTML=a.days.map(d=>`<div class="col"><div class="bars">${bar(d.v,"#6c7bff")}${bar(d.s,"#f1c40f")}${bar(d.c,"#2ecc71")}${bar(d.ad,"#e67e22")}</div><small>${d.d.slice(8)}/${d.d.slice(5,7)}</small></div>`).join("");
+
+    $("tbl").innerHTML=a.slugs.map(s=>{
+      const fm=Math.max(1,...s.funnel);
+      return `<tr><td><b>${esc(s.title)}</b><br><small style="color:#8b90a0">${esc(s.slug)}</small></td>
+        <td>${nf(s.views)}</td><td>${nf(s.uv)}</td><td>${nf(s.completes)}</td><td>${s.rate}%</td>
+        <td>${nf(s.adGate)}</td><td>${nf(s.adWait)}</td>
+        <td><div class="funnel">${s.funnel.map((v,i)=>`<i title="Bước ${i+1}: ${v}" style="height:${Math.max(2,v/fm*34)}px"></i>`).join("")}</div>
+        <small style="color:#8b90a0">${s.funnel.join(" → ")}</small></td></tr>`;
+    }).join("")||"<tr><td colspan=8>Chưa có bài.</td></tr>";
+
+    hbars("geo",a.geo);hbars("dev",a.dev);hbars("brw",a.brw);
+
+    $("evs").innerHTML=a.events.map(e=>{
+      const k=KIND[e.k]||[e.k,""];
+      return `<tr><td>${new Date(e.t).toLocaleString("vi-VN")}</td>
+        <td class="${k[1]}">${k[0]}${e.n?" (bước "+e.n+")":""}</td>
+        <td>${esc(e.title)}</td><td>${esc(e.c)}${e.city?" · "+esc(e.city):""}</td>
+        <td>${esc(e.dv)} · ${esc(e.br)}</td><td><code>${esc(e.ip)}</code></td></tr>`;
+    }).join("")||"<tr><td colspan=6>Chưa có hoạt động.</td></tr>";
+    $("smsg").textContent="Cập nhật lúc "+new Date().toLocaleTimeString("vi-VN");
+  }catch(e){$("serr").textContent=e.message;$("smsg").textContent="";}
+}
+
+/* ---------- NGƯỜI DÙNG ---------- */
+let users=[],um=null;
+async function loadUsers(){
+  $("uerr").textContent="";
+  try{users=(await api({action:"users"})).users;renderUsers();}
+  catch(e){$("uerr").textContent=e.message;}
+}
+function renderUsers(){
+  const q=$("uq").value.toLowerCase();
+  $("utb").innerHTML=users.filter(u=>(u.ip+" "+(u.c||"")+" "+(u.city||"")).toLowerCase().includes(q)).map(u=>{
+    const l=u.limit||{};
+    const f=(v,lim)=>lim&&v>=lim?`<span class="over">${nf(v)}</span>`:nf(v);
+    const st=[];
+    if(u.blocked)st.push(`<span class="tag off" title="${esc(u.blocked.reason||"")}">đã chặn</span>`);
+    if(u.warned)st.push(`<span class="tag wn" title="${u.warned.until?"Hết hạn "+new Date(u.warned.until).toLocaleString("vi-VN"):"Không hết hạn"}">cảnh cáo${u.warned.until?" đến "+new Date(u.warned.until).toLocaleDateString("vi-VN"):""}</span>`);
+    if(!st.length)st.push('<span class="tag on">bình thường</span>');
+    return `<tr><td><code>${esc(u.ip)}</code></td>
+      <td>${esc(u.c||"??")}${u.city?" · "+esc(u.city):""}</td>
+      <td>${esc(u.dv||"")} · ${esc(u.br||"")}</td>
+      <td>${f(u.dtc,l.day)} / ${f(u.wc,l.week)} / ${f(u.yc,l.year)}</td>
+      <td>${l.day||"∞"} / ${l.week||"∞"} / ${l.year||"∞"}</td>
+      <td>${nf(u.tv)} / ${nf(u.ts)} / ${nf(u.tc)}</td>
+      <td>${st.join("")}</td>
+      <td><div class="btns">
+        <button class="g s" onclick="openUm('${u.ip}','limit')">Giới hạn</button>
+        ${u.warned?`<button class="g s" onclick="uact('${u.ip}','unwarn')">Gỡ cảnh cáo</button>`:`<button class="g s" onclick="openUm('${u.ip}','warn')">Cảnh cáo</button>`}
+        ${u.blocked?`<button class="g s" onclick="uact('${u.ip}','unblock')">Bỏ chặn</button>`:`<button class="r s" onclick="openUm('${u.ip}','block')">Chặn</button>`}
+      </div></td></tr>`;
+  }).join("")||"<tr><td colspan=8>Chưa có người dùng.</td></tr>";
+}
+function openUm(ip,op){
+  um={ip,op};$("umerr").textContent="";
+  const u=users.find(x=>x.ip===ip)||{};const l=u.limit||{};
+  if(op==="warn"){
+    $("umt").textContent="Cảnh cáo "+ip;
+    $("umBody").innerHTML=`<label>Nội dung cảnh cáo</label><textarea id="umText">Bạn đang vượt link quá nhiều. Nếu tiếp tục bạn sẽ bị chặn.</textarea>
+      <label>Thời gian hiển thị</label><select id="umHours">
+      <option value="1">1 giờ</option><option value="6">6 giờ</option><option value="24" selected>1 ngày (mặc định)</option>
+      <option value="72">3 ngày</option><option value="168">7 ngày</option><option value="720">30 ngày</option><option value="0">Không hết hạn</option></select>`;
+  }else if(op==="block"){
+    $("umt").textContent="Chặn "+ip;
+    $("umBody").innerHTML=`<label>Lý do (người dùng sẽ thấy)</label><input id="umText" value="Vi phạm điều khoản">`;
+  }else{
+    $("umt").textContent="Giới hạn lượt hoàn thành cho "+ip;
+    $("umBody").innerHTML=`<label>Tối đa mỗi ngày (0 = không giới hạn)</label><input id="lmDay" type="number" min="0" value="${l.day||0}">
+      <label>Tối đa mỗi tuần (0 = không giới hạn)</label><input id="lmWeek" type="number" min="0" value="${l.week||0}">
+      <label>Tối đa mỗi năm (0 = không giới hạn)</label><input id="lmYear" type="number" min="0" value="${l.year||0}">`;
+  }
+  $("um").hidden=false;
+}
+function umClose(){$("um").hidden=true;um=null;}
+async function umOk(){
+  if(!um)return;
+  const item={ip:um.ip,op:um.op};
+  if(um.op==="warn"){item.text=$("umText").value;item.hours=$("umHours").value;}
+  else if(um.op==="block"){item.text=$("umText").value;}
+  else{item.limits={day:$("lmDay").value,week:$("lmWeek").value,year:$("lmYear").value};}
+  try{await api({action:"userAction",item});umClose();loadUsers();}
+  catch(e){$("umerr").textContent=e.message;}
+}
+async function uact(ip,op){
+  try{await api({action:"userAction",item:{ip,op}});loadUsers();}catch(e){alert(e.message);}
+}
+resetForm();
+</script></div></body></html>
