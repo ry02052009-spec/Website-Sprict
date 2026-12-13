@@ -41,6 +41,7 @@ input,textarea{width:100%;margin-top:12px;background:#0d1019;color:var(--text);b
 textarea{height:170px}
 .err{color:#ff6b6b;margin-top:12px;font-size:14px}
 .ad{margin:14px auto;min-height:20px;display:flex;align-items:center;justify-content:center;max-width:100%;overflow:hidden}
+.warnbox{background:#3b2f10;border:1px solid #7a5a1e;color:#ffd98a;border-radius:12px;padding:10px 12px;margin:12px 0;font-size:14px}
 
 #home{max-width:1000px;margin:0 auto}
 #home h1{text-align:center;margin:30px 0 4px;font-size:34px;background:linear-gradient(90deg,#fff,#aab3ff);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -85,6 +86,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:50}
   <a class="back" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Về danh sách</a>
   <h2 id="title">Lấy nội dung</h2>
   <div class="muted" id="desc"></div>
+  <div class="warnbox" id="warn" hidden></div>
   <div class="steps" id="steps"></div>
   <div class="ring" id="ring">
     <svg width="130" height="130" viewBox="0 0 130 130"><circle class="bg" cx="65" cy="65" r="56"/><circle class="fg" id="fill" cx="65" cy="65" r="56" stroke-dasharray="352" stroke-dashoffset="352"/></svg>
@@ -119,13 +121,13 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:50}
   <p>Người đăng tự chịu trách nhiệm về nội dung mình đăng. Chúng tôi có quyền gỡ bất kỳ nội dung nào mà không cần báo trước, khoá tài khoản vi phạm và hợp tác với cơ quan chức năng khi có yêu cầu hợp pháp.</p>
 
   <h3>3. Trách nhiệm của người dùng</h3>
-  <p>Nội dung và liên kết do bên thứ ba đăng. Chúng tôi không đảm bảo tính an toàn hay chính xác của chúng. Hãy tự kiểm tra trước khi tải hoặc chạy bất cứ thứ gì. Không dùng trang này để lách hoặc làm gian lận hệ thống đếm bước.</p>
+  <p>Nội dung và liên kết do bên thứ ba đăng. Chúng tôi không đảm bảo tính an toàn hay chính xác của chúng. Hãy tự kiểm tra trước khi tải hoặc chạy bất cứ thứ gì. Không dùng trang này để lách hoặc làm gian lận hệ thống đếm bước, hoặc tự động hoá việc vượt link. Hành vi bất thường có thể bị cảnh cáo hoặc chặn truy cập.</p>
 
   <h3>4. Quảng cáo</h3>
   <p>Trang có hiển thị quảng cáo của bên thứ ba. Không có cam kết nào về nội dung quảng cáo. Vui lòng không bấm quảng cáo nếu không có nhu cầu.</p>
 
   <h3>5. Quyền riêng tư</h3>
-  <p>Chúng tôi ghi nhận lượt xem, bước đã qua, quốc gia/thành phố ước lượng, loại thiết bị, trình duyệt và một mã băm một chiều từ địa chỉ IP (không lưu IP gốc) để thống kê và chống lạm dụng. Mạng quảng cáo có thể dùng cookie riêng theo chính sách của họ.</p>
+  <p>Chúng tôi ghi nhận lượt xem, bước đã qua, quốc gia/thành phố ước lượng, loại thiết bị, trình duyệt và một mã băm một chiều từ địa chỉ IP (không lưu IP gốc) để thống kê, phát hiện lạm dụng và chặn truy cập khi cần. Mạng quảng cáo có thể dùng cookie riêng theo chính sách của họ.</p>
 
   <h3>6. Báo cáo vi phạm</h3>
   <p>Nếu thấy nội dung vi phạm, hãy liên hệ chủ trang để được gỡ nhanh. <b>(Điền email liên hệ của bạn ở đây)</b></p>
@@ -142,7 +144,6 @@ const esc=(s)=>String(s).replace(/[&<>"']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&
 const m=location.pathname.match(/^\/s\/(.+)$/);
 const id=m?decodeURIComponent(m[1]):(new URLSearchParams(location.search).get("id")||"");
 
-/* QUẢNG CÁO */
 let ads={home:"",gate:"",wait:""};
 function put(elId,html){const el=$(elId);if(!html){el.hidden=true;return;}el.innerHTML="";el.appendChild(document.createRange().createContextualFragment(html));}
 function track(slot){fetch("/api/track",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,slot})}).catch(()=>{});}
@@ -156,7 +157,6 @@ async function loadAds(){
   }catch(e){}
 }
 
-/* TRANG CHỦ */
 let all=[];
 function fmtSec(s){return s>=60?Math.floor(s/60)+" phút"+(s%60?" "+s%60+" giây":""):s+" giây";}
 function renderList(){
@@ -195,7 +195,6 @@ async function loadHome(){
   }catch(e){$("herr").textContent=e.message;$("count").textContent="";}
 }
 
-/* PHÁO GIẤY */
 function confetti(){
   const c=$("fx"),x=c.getContext("2d");c.width=innerWidth;c.height=innerHeight;
   const col=["#6c7bff","#9a6cff","#2ecc71","#f1c40f","#ff6b6b"];
@@ -207,7 +206,6 @@ function confetti(){
   })();
 }
 
-/* TRANG VƯỢT LINK */
 let token=null,steps=[],total=1,cur=0,pauseHidden=false,btnText="";
 function draw(){
   let h="";
@@ -250,6 +248,7 @@ function initGate(){
         const d=await call({});
         token=d.token;steps=d.steps;total=d.total;pauseHidden=d.pauseHidden;btnText=d.btnText;
         $("title").textContent=d.title;$("desc").textContent=d.desc||"";
+        if(d.warning){$("warn").textContent="⚠️ "+d.warning;$("warn").hidden=false;}
         document.documentElement.style.setProperty("--accent",d.color||"#6c7bff");
         if(d.needsPassword)$("pw").hidden=false;
         draw();
@@ -280,7 +279,6 @@ function initGate(){
   };
 }
 
-/* ĐIỀU KHOẢN */
 function showTos(){$("tos").hidden=false;}
 function hideTos(){$("tos").hidden=true;}
 $("tos").addEventListener("click",e=>{if(e.target.id==="tos")hideTos();});
