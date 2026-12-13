@@ -16,7 +16,6 @@ export default async function handler(req, res) {
     if (!crypto.timingSafeEqual(h(password), h(process.env.ADMIN_PASSWORD)))
       return res.status(401).json({ error: "Sai mật khẩu" });
 
-    /* ---------- DANH SÁCH ---------- */
     if (action === "list") {
       const arr = (await cmd(["HGETALL", "links"])) || [];
       const stats = toObj(await cmd(["HGETALL", "stats"]));
@@ -37,10 +36,10 @@ export default async function handler(req, res) {
       return res.json({ items });
     }
 
-    /* ---------- LƯU BÀI ---------- */
     if (action === "save") {
       const slug = String(item.slug || "").trim().replace(/[\/\\?#%]/g, "-") || crypto.randomBytes(4).toString("hex");
-            if (slug.length > 1000) return res.status(400).json({ error: "Mã tối đa 1000 ký tự" });
+      if (slug.length > 1000) return res.status(400).json({ error: "Mã tối đa 1000 ký tự" });
+
       const steps = (Array.isArray(item.steps) ? item.steps : []).slice(0, 15).map((s) => ({
         type: s.type === "wait" ? "wait" : "link",
         url: String(s.url || "").trim(),
@@ -80,7 +79,6 @@ export default async function handler(req, res) {
       return res.json({ ok: true, slug });
     }
 
-    /* ---------- QUẢNG CÁO ---------- */
     if (action === "getAds") {
       const arr = (await cmd(["HGETALL", "settings"])) || [];
       const s = {};
@@ -96,7 +94,6 @@ export default async function handler(req, res) {
       return res.json({ ok: true });
     }
 
-    /* ---------- THỐNG KÊ ---------- */
     if (action === "analytics") {
       const [lk, st, dl, geo, dev, brw, evs, uvAll] = await Promise.all([
         cmd(["HGETALL", "links"]), cmd(["HGETALL", "stats"]), cmd(["HGETALL", "daily"]),
@@ -155,7 +152,46 @@ export default async function handler(req, res) {
       });
     }
 
-    /* ---------- XOÁ ---------- */
+    if (action === "users") {
+      const [info, tot, td, bl, wr, lim] = await Promise.all([
+        cmd(["HGETALL", "uinfo"]), cmd(["HGETALL", "utot"]), cmd(["HGETALL", "ud:" + day()]),
+        cmd(["HGETALL", "blocked"]), cmd(["HGETALL", "warned"]), cmd(["HGET", "settings", "autoLimit"])
+      ]);
+      const T = toObj(tot), D = toObj(td), B = {}, W = {};
+      for (let i = 0; i < (bl || []).length; i += 2) { try { B[bl[i]] = JSON.parse(bl[i + 1]); } catch {} }
+      for (let i = 0; i < (wr || []).length; i += 2) { try { W[wr[i]] = JSON.parse(wr[i + 1]); } catch {} }
+      const users = [];
+      for (let i = 0; i < (info || []).length; i += 2) {
+        const ip = info[i]; let o = {};
+        try { o = JSON.parse(info[i + 1]); } catch {}
+        users.push({
+          ip, ...o,
+          tv: T[ip + ":v"] || 0, ts: T[ip + ":s"] || 0, tc: T[ip + ":c"] || 0,
+          dtv: D[ip + ":v"] || 0, dts: D[ip + ":s"] || 0, dtc: D[ip + ":c"] || 0,
+          blocked: B[ip] || null, warned: W[ip] || null
+        });
+      }
+      users.sort((a, b) => b.dtc - a.dtc || (b.last || 0) - (a.last || 0));
+      return res.json({ users: users.slice(0, 300), limit: Number(lim) || 0 });
+    }
+
+    if (action === "userAction") {
+      const { ip, op, text } = item || {};
+      if (!/^[a-f0-9]{10}$/.test(String(ip))) return res.status(400).json({ error: "Mã người dùng sai" });
+      const msg = String(text || "").slice(0, 300);
+      if (op === "block") await cmd(["HSET", "blocked", ip, JSON.stringify({ reason: msg || "Vi phạm điều khoản", t: Date.now() })]);
+      else if (op === "unblock") await cmd(["HDEL", "blocked", ip]);
+      else if (op === "warn") await cmd(["HSET", "warned", ip, JSON.stringify({ msg: msg || "Bạn đang sử dụng bất thường. Tiếp tục có thể bị chặn.", t: Date.now() })]);
+      else if (op === "unwarn") await cmd(["HDEL", "warned", ip]);
+      else return res.status(400).json({ error: "Thao tác sai" });
+      return res.json({ ok: true });
+    }
+
+    if (action === "setLimit") {
+      await cmd(["HSET", "settings", "autoLimit", String(Math.max(0, Number((item || {}).limit) || 0))]);
+      return res.json({ ok: true });
+    }
+
     if (action === "delete") {
       const f = [id + ":v", id + ":c", id + ":ad:gate", id + ":ad:wait"];
       for (let i = 0; i < 15; i++) f.push(id + ":s" + i);
