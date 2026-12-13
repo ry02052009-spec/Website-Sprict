@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { cmd } from "../lib/db.js";
-import { record } from "../lib/track.js";
+import { record, status, autoCheck } from "../lib/track.js";
 
 const EXPIRE = 1800000;
 const sign = (d) => crypto.createHmac("sha256", process.env.SECRET).update(d).digest("hex");
@@ -19,6 +19,11 @@ export default async function handler(req, res) {
     const { id, token, password } = req.body || {};
     const link = await load(id);
     if (!link || link.enabled === false) return res.status(404).json({ error: "Link không tồn tại hoặc đã tắt" });
+
+    const st = await status(req);
+    if (st.blocked)
+      return res.status(403).json({ error: "Thiết bị của bạn đã bị chặn. Lý do: " + (st.blocked.reason || "vi phạm điều khoản") });
+
     if (link.expiresAt && Date.now() > link.expiresAt) return res.status(410).json({ error: "Link đã hết hạn" });
     if (link.maxCompletes) {
       const c = Number(await cmd(["HGET", "stats", id + ":c"])) || 0;
@@ -32,7 +37,6 @@ export default async function handler(req, res) {
           : [{ type: "wait", wait: link.wait || 10, url: "", label: "" }]);
     const total = steps.length;
 
-    // BẮT ĐẦU
     if (!token) {
       await cmd(["HINCRBY", "stats", id + ":v", 1]);
       await record("view", id, req);
@@ -43,11 +47,11 @@ export default async function handler(req, res) {
         title: link.title, desc: link.desc, color: link.color, btnText: link.btnText,
         pauseHidden: !!link.pauseHidden,
         needsPassword: !!link.password,
+        warning: st.warn ? st.warn.msg : "",
         steps: steps.map((s) => ({ type: s.type, url: s.url, wait: s.wait, label: s.label }))
       });
     }
 
-    // HOÀN THÀNH MỘT BƯỚC
     const parts = String(token).split("|");
     if (parts.length !== 4) return res.status(400).json({ error: "Token sai" });
     const [tid, n, ts, sig] = parts;
@@ -76,6 +80,7 @@ export default async function handler(req, res) {
       await cmd(["HINCRBY", "stats", id + ":c", 1]);
       await record("step", id, req, { n: done });
       await record("done", id, req, { n: done });
+      await autoCheck(req);
       return res.json({ done: true, type: link.contentType || "text", content: link.content || "" });
     }
     await cmd(["HINCRBY", "stats", id + ":s" + idx, 1]);
