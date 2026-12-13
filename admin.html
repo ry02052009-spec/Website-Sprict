@@ -30,7 +30,6 @@ button.g{background:#2a2e3b}button.r{background:#c0392b}button.s{padding:6px 10p
 .tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
 .tabs button{background:#1c2130;color:#8b90a0}.tabs button.on{background:#6c7bff;color:#fff}
 
-/* THỐNG KÊ */
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-bottom:16px}
 .stat{background:#161a25;border:1px solid #232838;border-radius:14px;padding:14px;border-top:3px solid var(--c,#6c7bff)}
 .stat b{display:block;font-size:26px;margin-top:4px}
@@ -72,9 +71,9 @@ th{color:#8b90a0;font-weight:600;border-top:0}
   <button id="t1" class="on" onclick="tab(1)">Đăng bài</button>
   <button id="t2" onclick="tab(2)">Thống kê</button>
   <button id="t3" onclick="tab(3)">Quảng cáo</button>
+  <button id="t4" onclick="tab(4)">Người dùng</button>
 </div>
 
-<!-- TAB 1: ĐĂNG BÀI -->
 <div id="p1">
 <div class="box">
   <h3 id="ft">Đăng mới</h3>
@@ -127,7 +126,6 @@ th{color:#8b90a0;font-weight:600;border-top:0}
 </div>
 </div>
 
-<!-- TAB 2: THỐNG KÊ -->
 <div id="p2" hidden>
   <div class="btns" style="margin-bottom:12px">
     <button class="g s" onclick="loadStats()">Tải lại</button>
@@ -171,7 +169,6 @@ th{color:#8b90a0;font-weight:600;border-top:0}
   </div>
 </div>
 
-<!-- TAB 3: QUẢNG CÁO -->
 <div id="p3" hidden>
 <div class="box">
   <h3>Quảng cáo (monetize)</h3>
@@ -186,6 +183,29 @@ th{color:#8b90a0;font-weight:600;border-top:0}
   <span id="adMsg" style="margin-left:10px;color:#2ecc71"></span>
   <div class="err" id="aerr"></div>
 </div>
+</div>
+
+<div id="p4" hidden>
+  <div class="box">
+    <h3>Tự động chặn</h3>
+    <label>Tự chặn khi một người hoàn thành quá ... lượt trong 1 ngày (0 = tắt)</label>
+    <input id="autoLimit" type="number" min="0" value="0">
+    <button onclick="saveLimit()">Lưu</button>
+    <span id="limMsg" style="margin-left:10px;color:#2ecc71"></span>
+  </div>
+  <div class="box">
+    <h3>Người dùng</h3>
+    <div class="btns" style="margin-bottom:10px">
+      <input id="uq" placeholder="Tìm theo mã, quốc gia, thành phố..." oninput="renderUsers()" style="margin:0;flex:1;min-width:200px">
+      <button class="g s" onclick="loadUsers()">Tải lại</button>
+    </div>
+    <div class="err" id="uerr"></div>
+    <div class="scroll"><table>
+      <thead><tr><th>Mã</th><th>Vị trí</th><th>Thiết bị</th><th>Hôm nay (xem/bước/xong)</th><th>Tổng (xem/bước/xong)</th><th>Trạng thái</th><th></th></tr></thead>
+      <tbody id="utb"></tbody>
+    </table></div>
+    <small style="color:#8b90a0;display:block;margin-top:8px">Mã là mã băm một chiều từ IP. Chặn theo IP nên người dùng chung mạng có thể bị ảnh hưởng, và người đổi IP/VPN sẽ qua được.</small>
+  </div>
 </div>
 </div>
 
@@ -204,12 +224,12 @@ async function login(){
   try{await refresh();$("login").hidden=true;$("app").hidden=false;loadAds();}catch(e){$("lerr").textContent=e.message;}
 }
 function tab(n){
-  [1,2,3].forEach(i=>{$("p"+i).hidden=i!==n;$("t"+i).className=i===n?"on":"";});
+  [1,2,3,4].forEach(i=>{$("p"+i).hidden=i!==n;$("t"+i).className=i===n?"on":"";});
   if(n===2)loadStats();
+  if(n===4)loadUsers();
 }
 async function refresh(){items=(await api({action:"list"})).items;renderList();}
 
-/* ---------- DANH SÁCH BÀI ---------- */
 function renderList(){
   const q=$("q").value.toLowerCase();
   const arr=items.filter(it=>(it.slug+it.title).toLowerCase().includes(q));
@@ -286,7 +306,6 @@ async function toggle(i){
 }
 async function del(i){const s=items[i].slug;if(confirm("Xoá "+s+"?")){await api({action:"delete",id:s});refresh();}}
 
-/* ---------- QUẢNG CÁO ---------- */
 async function loadAds(){
   try{const a=await api({action:"getAds"});$("adHome").value=a.home;$("adGate").value=a.gate;$("adWait").value=a.wait;}
   catch(e){$("aerr").textContent=e.message;}
@@ -297,7 +316,6 @@ async function saveAds(){
   catch(e){$("aerr").textContent=e.message;}
 }
 
-/* ---------- THỐNG KÊ ---------- */
 const KIND={view:["Mở trang","k-view"],step:["Qua bước","k-step"],done:["Hoàn thành","k-done"]};
 function hbars(el,arr){
   const max=Math.max(1,...arr.map(a=>a[1]));
@@ -345,6 +363,43 @@ async function loadStats(){
     }).join("")||"<tr><td colspan=6>Chưa có hoạt động.</td></tr>";
     $("smsg").textContent="Cập nhật lúc "+new Date().toLocaleTimeString("vi-VN");
   }catch(e){$("serr").textContent=e.message;$("smsg").textContent="";}
+}
+
+let users=[];
+async function loadUsers(){
+  $("uerr").textContent="";
+  try{const a=await api({action:"users"});users=a.users;$("autoLimit").value=a.limit;renderUsers();}
+  catch(e){$("uerr").textContent=e.message;}
+}
+function renderUsers(){
+  const q=$("uq").value.toLowerCase();
+  $("utb").innerHTML=users.filter(u=>(u.ip+" "+(u.c||"")+" "+(u.city||"")).toLowerCase().includes(q)).map(u=>{
+    const st=[];
+    if(u.blocked)st.push(`<span class="tag off" title="${esc(u.blocked.reason||"")}">đã chặn${u.blocked.auto?" (tự động)":""}</span>`);
+    if(u.warned)st.push(`<span class="tag" style="background:#7a5a1e" title="${esc(u.warned.msg||"")}">đã cảnh cáo</span>`);
+    if(!st.length)st.push('<span class="tag on">bình thường</span>');
+    return `<tr><td><code>${esc(u.ip)}</code></td>
+      <td>${esc(u.c||"??")}${u.city?" · "+esc(u.city):""}</td>
+      <td>${esc(u.dv||"")} · ${esc(u.br||"")}</td>
+      <td>${nf(u.dtv)} / ${nf(u.dts)} / <b>${nf(u.dtc)}</b></td>
+      <td>${nf(u.tv)} / ${nf(u.ts)} / ${nf(u.tc)}</td>
+      <td>${st.join("")}</td>
+      <td><div class="btns">
+        ${u.warned?`<button class="g s" onclick="uact('${u.ip}','unwarn')">Gỡ cảnh cáo</button>`:`<button class="g s" onclick="uact('${u.ip}','warn')">Cảnh cáo</button>`}
+        ${u.blocked?`<button class="g s" onclick="uact('${u.ip}','unblock')">Bỏ chặn</button>`:`<button class="r s" onclick="uact('${u.ip}','block')">Chặn</button>`}
+      </div></td></tr>`;
+  }).join("")||"<tr><td colspan=7>Chưa có người dùng.</td></tr>";
+}
+async function uact(ip,op){
+  let text="";
+  if(op==="block"){text=prompt("Lý do chặn:","Vượt link quá nhiều / vi phạm điều khoản");if(text===null)return;}
+  if(op==="warn"){text=prompt("Nội dung cảnh cáo:","Bạn đang vượt link quá nhiều. Nếu tiếp tục bạn sẽ bị chặn.");if(text===null)return;}
+  try{await api({action:"userAction",item:{ip,op,text}});loadUsers();}catch(e){alert(e.message);}
+}
+async function saveLimit(){
+  $("limMsg").textContent="";
+  try{await api({action:"setLimit",item:{limit:$("autoLimit").value}});$("limMsg").textContent="Đã lưu!";}
+  catch(e){$("uerr").textContent=e.message;}
 }
 resetForm();
 </script></div></body></html>
