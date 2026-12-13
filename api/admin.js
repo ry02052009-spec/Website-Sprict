@@ -1,11 +1,13 @@
 import crypto from "crypto";
 import { cmd } from "../lib/db.js";
-import { day } from "../lib/track.js";
+import { day, weekKey, yearKey } from "../lib/track.js";
 
 const h = (s) => crypto.createHash("sha256").update(String(s)).digest();
 const hp = (p) => crypto.createHash("sha256").update(String(p)).digest("hex");
 const isUrl = (u) => /^https?:\/\/\S+$/.test(u);
 const toObj = (a) => { const o = {}; for (let i = 0; i < (a || []).length; i += 2) o[a[i]] = Number(a[i + 1]); return o; };
+const parseObj = (a) => { const o = {}; for (let i = 0; i < (a || []).length; i += 2) { try { o[a[i]] = JSON.parse(a[i + 1]); } catch {} } return o; };
+const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
 
 export default async function handler(req, res) {
   try {
@@ -70,6 +72,7 @@ export default async function handler(req, res) {
         contentType, content, steps,
         enabled: item.enabled !== false,
         pauseHidden: !!item.pauseHidden,
+        manual: !!item.manual,
         expiresAt: Number(item.expiresAt) || 0,
         maxCompletes: Math.max(0, Number(item.maxCompletes) || 0),
         password: pass,
@@ -153,13 +156,16 @@ export default async function handler(req, res) {
     }
 
     if (action === "users") {
-      const [info, tot, td, bl, wr, lim] = await Promise.all([
+      const [info, tot, td, tw, ty, bl, wr, ul] = await Promise.all([
         cmd(["HGETALL", "uinfo"]), cmd(["HGETALL", "utot"]), cmd(["HGETALL", "ud:" + day()]),
-        cmd(["HGETALL", "blocked"]), cmd(["HGETALL", "warned"]), cmd(["HGET", "settings", "autoLimit"])
+        cmd(["HGETALL", "uw:" + weekKey()]), cmd(["HGETALL", "uy:" + yearKey()]),
+        cmd(["HGETALL", "blocked"]), cmd(["HGETALL", "warned"]), cmd(["HGETALL", "ulimit"])
       ]);
-      const T = toObj(tot), D = toObj(td), B = {}, W = {};
-      for (let i = 0; i < (bl || []).length; i += 2) { try { B[bl[i]] = JSON.parse(bl[i + 1]); } catch {} }
-      for (let i = 0; i < (wr || []).length; i += 2) { try { W[wr[i]] = JSON.parse(wr[i + 1]); } catch {} }
+      const T = toObj(tot), D = toObj(td), Wk = toObj(tw), Y = toObj(ty);
+      const B = parseObj(bl), W = parseObj(wr), L = parseObj(ul);
+      const now = Date.now();
+      for (const k of Object.keys(W)) if (W[k].until && now > W[k].until) delete W[k];
+
       const users = [];
       for (let i = 0; i < (info || []).length; i += 2) {
         const ip = info[i]; let o = {};
@@ -168,27 +174,33 @@ export default async function handler(req, res) {
           ip, ...o,
           tv: T[ip + ":v"] || 0, ts: T[ip + ":s"] || 0, tc: T[ip + ":c"] || 0,
           dtv: D[ip + ":v"] || 0, dts: D[ip + ":s"] || 0, dtc: D[ip + ":c"] || 0,
-          blocked: B[ip] || null, warned: W[ip] || null
+          wc: Wk[ip + ":c"] || 0, yc: Y[ip + ":c"] || 0,
+          limit: L[ip] || null, blocked: B[ip] || null, warned: W[ip] || null
         });
       }
-      users.sort((a, b) => b.dtc - a.dtc || (b.last || 0) - (a.last || 0));
-      return res.json({ users: users.slice(0, 300), limit: Number(lim) || 0 });
+      users.sort((a, b) => b.dtc - a.dtc || b.wc - a.wc || (b.last || 0) - (a.last || 0));
+      return res.json({ users: users.slice(0, 300) });
     }
 
     if (action === "userAction") {
-      const { ip, op, text } = item || {};
+      const { ip, op, text, hours, limits } = item || {};
       if (!/^[a-f0-9]{10}$/.test(String(ip))) return res.status(400).json({ error: "Mã người dùng sai" });
       const msg = String(text || "").slice(0, 300);
       if (op === "block") await cmd(["HSET", "blocked", ip, JSON.stringify({ reason: msg || "Vi phạm điều khoản", t: Date.now() })]);
       else if (op === "unblock") await cmd(["HDEL", "blocked", ip]);
-      else if (op === "warn") await cmd(["HSET", "warned", ip, JSON.stringify({ msg: msg || "Bạn đang sử dụng bất thường. Tiếp tục có thể bị chặn.", t: Date.now() })]);
+      else if (op === "warn") {
+        let hr = hours === undefined || hours === "" ? 24 : Number(hours);
+        if (!Number.isFinite(hr) || hr < 0) hr = 24;
+        const until = hr > 0 ? Date.now() + hr * 3600000 : 0;
+        await cmd(["HSET", "warned", ip, JSON.stringify({ msg: msg || "Bạn đang sử dụng bất thường. Tiếp tục có thể bị chặn.", t: Date.now(), until })]);
+      }
       else if (op === "unwarn") await cmd(["HDEL", "warned", ip]);
+      else if (op === "limit") {
+        const l = { day: num((limits || {}).day), week: num((limits || {}).week), year: num((limits || {}).year) };
+        if (!l.day && !l.week && !l.year) await cmd(["HDEL", "ulimit", ip]);
+        else await cmd(["HSET", "ulimit", ip, JSON.stringify(l)]);
+      }
       else return res.status(400).json({ error: "Thao tác sai" });
-      return res.json({ ok: true });
-    }
-
-    if (action === "setLimit") {
-      await cmd(["HSET", "settings", "autoLimit", String(Math.max(0, Number((item || {}).limit) || 0))]);
       return res.json({ ok: true });
     }
 
